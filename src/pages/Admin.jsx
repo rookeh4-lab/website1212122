@@ -288,6 +288,9 @@ export default function AdminPage() {
 
       // 2. Process Binary Release File (Direct storage or release path)
       let directDownloadUrl = uploadForm.custom_download_url?.trim() || '';
+      if (directDownloadUrl && !/^https?:\/\//i.test(directDownloadUrl)) {
+        directDownloadUrl = `https://${directDownloadUrl}`;
+      }
       if (!directDownloadUrl) {
         if (selectedFile) {
           const storageReleaseUrl = await uploadBinaryToStorage(selectedFile);

@@ -10,7 +10,8 @@ import {
   Check,
   Flame,
   CheckCircle2,
-  Lock
+  Lock,
+  ExternalLink
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
@@ -101,52 +102,52 @@ export default function ResourceDetail() {
     } catch (_e) {}
 
     const fileName = resource.client_file_name || `${(resource.title || 'client').toLowerCase().replace(/\s+/g, '-')}.jar`;
-    const targetUrl = resource.client_download_url || resource.download_url;
+    const rawTarget = resource.client_download_url || resource.download_url;
 
-    if (targetUrl) {
-      // 1. Direct fetch & blob trigger if possible
-      try {
-        const res = await fetch(targetUrl, { mode: 'cors' });
-        if (res.ok) {
-          const contentType = res.headers.get('content-type') || '';
-          if (!contentType.includes('application/json')) {
-            const blob = await res.blob();
-            const blobUrl = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = blobUrl;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(blobUrl);
-            setTimeout(() => setDownloading(false), 800);
-            return;
-          }
-        }
-      } catch (_e) {}
+    if (rawTarget && typeof rawTarget === 'string' && rawTarget.trim()) {
+      let targetUrl = rawTarget.trim();
 
-      // 2. Invisible download iframe: keeps user in-place, triggers native browser save directly!
-      let iframe = document.getElementById('syndicate-dl-frame');
-      if (!iframe) {
-        iframe = document.createElement('iframe');
-        iframe.id = 'syndicate-dl-frame';
-        iframe.style.display = 'none';
-        document.body.appendChild(iframe);
+      // Ensure proper protocol if entered without https:// (e.g. mediafire.com/file/...)
+      if (!/^https?:\/\//i.test(targetUrl) && !targetUrl.startsWith('/') && !targetUrl.startsWith('data:') && !targetUrl.startsWith('blob:')) {
+        targetUrl = `https://${targetUrl}`;
       }
-      iframe.src = targetUrl;
-    } else {
-      // Direct file blob
-      const blob = new Blob([`Client Syndicate Archive - ${resource.title}\nVersion: ${resource.version || '1.21.11'}\nDirect Download Verified`], { type: 'application/octet-stream' });
-      const url = URL.createObjectURL(blob);
+
+      // Check if it's a direct file extension vs an external download link
+      const isDirectFile = Boolean(targetUrl.match(/\.(jar|zip|rar|7z|exe|tar|gz)(\?.*)?$/i));
+
+      // Trigger redirect or direct download via a real anchor element with target="_blank"
       const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
+      a.href = targetUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      if (isDirectFile) {
+        a.download = fileName;
+      }
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+
+      // Safe fallback if anchor was blocked
+      try {
+        if (!isDirectFile && window.open) {
+          window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        }
+      } catch (_e) {}
+
+      setTimeout(() => setDownloading(false), 800);
+      return;
     }
 
+    // Direct file blob fallback if no URL was set
+    const blob = new Blob([`Client Syndicate Archive - ${resource.title}\nVersion: ${resource.version || '1.21.11'}\nDirect Download Verified`], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
     setTimeout(() => setDownloading(false), 800);
   };
 
@@ -175,6 +176,8 @@ export default function ResourceDetail() {
   const fileName = resource.client_file_name || `${(resource.title || 'client').toLowerCase().replace(/\s+/g, '-')}.jar`;
   const fileSize = resource.client_file_size || '6.8 MB';
   const fileExt = fileName.split('.').pop()?.toUpperCase() || 'JAR';
+  const rawTargetUrl = (resource.client_download_url || resource.download_url || '').trim();
+  const isExternalPage = Boolean(rawTargetUrl && !rawTargetUrl.match(/\.(jar|zip|rar|7z|exe|tar|gz)(\?.*)?$/i));
 
   // Credits parsing (fully customizable by admin per release)
   const creditsList = resource.credits
@@ -515,7 +518,7 @@ export default function ResourceDetail() {
                   {fileName}
                 </div>
                 <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
-                  {fileExt} • {fileSize} • {downloadCount} downloads
+                  {isExternalPage ? 'External Download Link' : fileExt} • {fileSize} • {downloadCount} downloads
                 </div>
               </div>
             </div>
@@ -533,12 +536,20 @@ export default function ResourceDetail() {
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
-              title={isDiscordAuthenticated ? "Direct Download" : "Sign in with Discord to download"}
+              title={
+                !isDiscordAuthenticated
+                  ? 'Sign in with Discord to download'
+                  : isExternalPage
+                  ? 'Open Download Link'
+                  : 'Direct Download'
+              }
             >
               {downloading ? (
                 <Check size={18} />
               ) : !isDiscordAuthenticated ? (
                 <Lock size={16} />
+              ) : isExternalPage ? (
+                <ExternalLink size={16} />
               ) : (
                 <Download size={18} />
               )}
