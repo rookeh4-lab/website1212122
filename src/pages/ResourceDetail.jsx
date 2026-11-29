@@ -184,14 +184,16 @@ export default function ResourceDetail() {
     ? resource.credits.split('\n').map((c) => c.trim()).filter(Boolean)
     : [resource.author_name || 'Rookeh', 'Client Syndicate Archive'];
 
-  // Only genuinely uploaded screenshots (NO fake auto stock photos!)
+  // Only genuine in-game screenshots (DO NOT show client thumbnail/logo here)
   const actualScreenshots = [];
-  if (resource.thumbnail_url && !resource.thumbnail_url.includes('photo-1542751371-adc38448a05e')) {
-    actualScreenshots.push(resource.thumbnail_url);
-  }
   if (Array.isArray(resource.screenshots)) {
     resource.screenshots.forEach((s) => {
-      if (s && !actualScreenshots.includes(s) && !s.includes('photo-1542751371-adc38448a05e')) {
+      if (
+        s &&
+        s !== resource.thumbnail_url &&
+        !actualScreenshots.includes(s) &&
+        !s.includes('photo-1542751371-adc38448a05e')
+      ) {
         actualScreenshots.push(s);
       }
     });
