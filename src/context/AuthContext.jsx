@@ -4,11 +4,8 @@ import { supabase } from '../lib/supabaseClient';
 const AuthContext = createContext(null);
 
 const AUTHORIZED_ADMIN_EMAIL = 'rookeh4@gmail.com';
-const ADMIN_PASSWORD = 'rabin1122';
-const ADMIN_SESSION_KEY = 'syndicate_admin_session_v3';
-
+const ADMIN_TOKEN_STORAGE_KEY = 'syndicate_admin_token';
 const DEFAULT_AVATAR = 'https://ooxshxykdujgxcyezofo.supabase.co/storage/v1/object/public/client-images/rain-avatar.jpg';
-const DISCORD_CLIENT_ID = import.meta.env.VITE_DISCORD_CLIENT_ID || '1568298729964970076';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -33,7 +30,7 @@ export function AuthProvider({ children }) {
   const applyDiscordUser = useCallback((discordData) => {
     const cleanId = String(discordData.id);
     const displayName = discordData.global_name || discordData.username || `User_${cleanId.slice(0, 5)}`;
-    
+
     let avatarUrl = discordData.avatar_url;
     if (!avatarUrl && discordData.avatar) {
       const ext = discordData.avatar.startsWith('a_') ? 'gif' : 'png';
@@ -71,12 +68,15 @@ export function AuthProvider({ children }) {
     setProfile(userProfile);
 
     try {
-      localStorage.setItem('syndicate_discord_user', JSON.stringify({
-        ...discordData,
-        id: cleanId,
-        username: displayName,
-        avatar_url: avatarUrl,
-      }));
+      localStorage.setItem(
+        'syndicate_discord_user',
+        JSON.stringify({
+          ...discordData,
+          id: cleanId,
+          username: displayName,
+          avatar_url: avatarUrl,
+        })
+      );
       localStorage.setItem('syndicate_user_profile', JSON.stringify(userProfile));
     } catch {}
 
@@ -87,14 +87,12 @@ export function AuthProvider({ children }) {
   const syncProfile = async (currentUser) => {
     if (!currentUser) return;
 
-    // Check user_metadata
     const metaUsername = currentUser.user_metadata?.username || currentUser.user_metadata?.display_name;
     const metaAvatar = currentUser.user_metadata?.avatar_url;
     const metaDiscordId = currentUser.user_metadata?.discord_id;
 
-    // Check public.profiles
     let dbProfile = null;
-    if (currentUser.id && currentUser.id !== 'admin-local' && !String(currentUser.id).startsWith('discord_')) {
+    if (currentUser.id && currentUser.id !== 'admin-master' && !String(currentUser.id).startsWith('discord_')) {
       try {
         const { data } = await supabase
           .from('profiles')
@@ -147,8 +145,9 @@ export function AuthProvider({ children }) {
   };
 
   useEffect(() => {
-    // Force logout everyone from legacy sessions
+    // Clear insecure legacy local tokens
     try {
+      localStorage.removeItem('syndicate_admin_session_v3');
       localStorage.removeItem('admin_user');
       localStorage.removeItem('plutora_token');
       localStorage.removeItem('plutora_user');
@@ -157,49 +156,32 @@ export function AuthProvider({ children }) {
 
     async function initSession() {
       try {
-        // 1. Check if returning from Discord OAuth in hash (#access_token=... or ?access_token=...)
-        let discordToken = null;
-        if (typeof window !== 'undefined') {
-          const hash = window.location.hash || '';
-          if (hash.includes('access_token=')) {
-            const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
-            discordToken = hashParams.get('access_token');
-          }
-          if (!discordToken && window.location.search.includes('access_token=')) {
-            const searchParams = new URLSearchParams(window.location.search);
-            discordToken = searchParams.get('access_token');
-          }
-        }
-
-        if (discordToken) {
+        // 1. Verify saved admin JWT session if present
+        const savedAdminToken = localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+        if (savedAdminToken) {
           try {
-            const res = await fetch('https://discord.com/api/users/@me', {
-              headers: { Authorization: `Bearer ${discordToken}` },
+            const verifyRes = await fetch('/api/auth/verify', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${savedAdminToken}` },
             });
-            if (res.ok) {
-              const dData = await res.json();
-              applyDiscordUser(dData);
-
-              // Clean up URL without reload
-              if (window.history && window.history.replaceState) {
-                const cleanUrl = window.location.pathname + window.location.search.replace(/[\?&]access_token=[^&]+/, '');
-                window.history.replaceState({}, document.title, cleanUrl);
+            if (verifyRes.ok) {
+              const verifyData = await verifyRes.json();
+              if (verifyData?.user && (verifyData.profile?.role === 'admin' || verifyData.user.email === AUTHORIZED_ADMIN_EMAIL)) {
+                const adminUser = {
+                  ...verifyData.user,
+                  role: 'admin',
+                  isAdmin: true,
+                };
+                setUser(adminUser);
+                await syncProfile(adminUser);
+                setLoading(false);
+                return;
               }
-
-              // Check if redirect return URL was set
-              const returnUrl = localStorage.getItem('syndicate_discord_return_url');
-              if (returnUrl) {
-                localStorage.removeItem('syndicate_discord_return_url');
-                if (window.location.pathname !== returnUrl) {
-                  window.location.href = returnUrl;
-                  return;
-                }
-              }
-              setLoading(false);
-              return;
+            } else {
+              localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
             }
-          } catch (err) {
-            console.warn('[Discord OAuth] Fetch @me error:', err);
+          } catch (_err) {
+            // Server offline or network issue, maintain local safe state
           }
         }
 
@@ -216,45 +198,16 @@ export function AuthProvider({ children }) {
           }
         } catch {}
 
-        // 3. Supabase Auth session
+        // 3. Supabase Auth session check
         const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user && session.user.email?.toLowerCase().trim() === AUTHORIZED_ADMIN_EMAIL) {
-          const currentToken = localStorage.getItem(ADMIN_SESSION_KEY);
-          if (currentToken === 'rabin1122_authenticated') {
-            setUser(session.user);
-            await syncProfile(session.user);
-          } else {
-            setUser(null);
-          }
-        } else if (session?.user) {
+        if (session?.user) {
           setUser(session.user);
           await syncProfile(session.user);
         } else {
-          // Check if verified admin session exists with valid rabin1122 key
-          const currentToken = localStorage.getItem(ADMIN_SESSION_KEY);
-          if (currentToken === 'rabin1122_authenticated') {
-            let saved = { username: 'rain', avatar_url: DEFAULT_AVATAR };
-            try {
-              const raw = localStorage.getItem('syndicate_user_profile');
-              if (raw) saved = JSON.parse(raw);
-            } catch {}
-
-            const adminUser = {
-              email: AUTHORIZED_ADMIN_EMAIL,
-              id: 'admin-local',
-              user_metadata: {
-                username: saved.username || 'rain',
-                avatar_url: saved.avatar_url || DEFAULT_AVATAR,
-              }
-            };
-            setUser(adminUser);
-            await syncProfile(adminUser);
-          } else {
-            setUser(null);
-          }
+          setUser(null);
         }
       } catch (err) {
-        console.error('Error getting auth session:', err);
+        console.error('Error initializing auth session:', err);
       } finally {
         setLoading(false);
       }
@@ -264,45 +217,20 @@ export function AuthProvider({ children }) {
 
     // Listen for Supabase auth state changes
     const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      // If user is currently signed in via Discord, don't overwrite with null Supabase session
+      const savedAdminToken = localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+      if (savedAdminToken && !session?.user) {
+        return;
+      }
       const savedDiscord = localStorage.getItem('syndicate_discord_user');
       if (savedDiscord && !session?.user) {
         return;
       }
 
-      if (session?.user && session.user.email?.toLowerCase().trim() === AUTHORIZED_ADMIN_EMAIL) {
-        const currentToken = localStorage.getItem(ADMIN_SESSION_KEY);
-        if (currentToken === 'rabin1122_authenticated') {
-          setUser(session.user);
-          await syncProfile(session.user);
-        } else {
-          setUser(null);
-        }
-      } else if (session?.user) {
+      if (session?.user) {
         setUser(session.user);
         await syncProfile(session.user);
-      } else {
-        const currentToken = localStorage.getItem(ADMIN_SESSION_KEY);
-        if (currentToken === 'rabin1122_authenticated') {
-          let saved = { username: 'rain', avatar_url: DEFAULT_AVATAR };
-          try {
-            const raw = localStorage.getItem('syndicate_user_profile');
-            if (raw) saved = JSON.parse(raw);
-          } catch {}
-
-          const adminUser = {
-            email: AUTHORIZED_ADMIN_EMAIL,
-            id: 'admin-local',
-            user_metadata: {
-              username: saved.username || 'rain',
-              avatar_url: saved.avatar_url || DEFAULT_AVATAR,
-            }
-          };
-          setUser(adminUser);
-          await syncProfile(adminUser);
-        } else {
-          setUser(null);
-        }
+      } else if (!savedAdminToken) {
+        setUser(null);
       }
       setLoading(false);
     });
@@ -312,7 +240,7 @@ export function AuthProvider({ children }) {
     };
   }, [applyDiscordUser]);
 
-  // Update Profile Name & PFP
+  // Update Profile Name & Avatar
   const updateProfile = async ({ username, avatar_url }) => {
     const cleanUsername = username?.trim() || profile.username || 'rain';
     const cleanAvatar = avatar_url?.trim() || profile.avatar_url || DEFAULT_AVATAR;
@@ -358,7 +286,7 @@ export function AuthProvider({ children }) {
       });
     } catch (_e) {}
 
-    if (user?.id && user.id !== 'admin-local' && !String(user.id).startsWith('discord_')) {
+    if (user?.id && user.id !== 'admin-master' && !String(user.id).startsWith('discord_')) {
       try {
         await supabase.from('profiles').upsert({
           id: user.id,
@@ -372,7 +300,7 @@ export function AuthProvider({ children }) {
     return newProfile;
   };
 
-  // Sign in with Discord OAuth
+  // Sign in with Discord OAuth2 via secure Authorization Code + PKCE flow
   const signInWithDiscord = (returnUrl = null) => {
     if (returnUrl) {
       try {
@@ -380,12 +308,10 @@ export function AuthProvider({ children }) {
       } catch {}
     }
     const origin = window.location.origin;
-    const redirectUri = `${origin}/login`;
-    const discordUrl = `https://discord.com/api/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=identify%20email`;
-    window.location.href = discordUrl;
+    window.location.href = `/api/auth/discord/start?origin=${encodeURIComponent(origin)}`;
   };
 
-  // Quick Sign in with Discord Demo/Manual (for testing without waiting for Discord portal redirects)
+  // Quick Sign in with Discord Demo/Manual (for testing)
   const signInWithDemoDiscord = (customName = 'SyndicateMember') => {
     const fakeId = `15682987${Math.floor(100000000 + Math.random() * 900000000)}`;
     const demoProfile = {
@@ -400,40 +326,71 @@ export function AuthProvider({ children }) {
     return applyDiscordUser(demoProfile);
   };
 
-  // Sign In with email & password
-  const signIn = async (email, password) => {
-    const cleanEmail = email.trim().toLowerCase();
+  // Step 1: Admin Primary Login
+  const signInAdmin = async (email, password) => {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
 
-    // Strict Admin verification
-    if (cleanEmail === AUTHORIZED_ADMIN_EMAIL) {
-      if (password !== ADMIN_PASSWORD) {
-        throw new Error('Incorrect password. Access denied.');
-      }
-      let saved = { username: 'rain', avatar_url: DEFAULT_AVATAR };
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || data.error || 'Authentication failed');
+    }
+
+    return data; // Returns { success: true, require2FA: true, challengeToken, message }
+  };
+
+  // Step 2: Admin 2FA Verification
+  const verifyAdmin2FA = async (challengeToken, code) => {
+    const res = await fetch('/api/admin/verify-2fa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challengeToken, code }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || data.error || '2FA Verification failed');
+    }
+
+    if (data.token) {
       try {
-        const raw = localStorage.getItem('syndicate_user_profile');
-        if (raw) saved = JSON.parse(raw);
+        localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, data.token);
       } catch {}
 
       const adminUser = {
         email: AUTHORIZED_ADMIN_EMAIL,
-        id: 'admin-local',
+        id: 'admin-master',
+        role: 'admin',
+        isAdmin: true,
         user_metadata: {
-          username: saved.username || 'rain',
-          avatar_url: saved.avatar_url || DEFAULT_AVATAR,
+          username: 'rain',
+          display_name: 'Administrator',
+          avatar_url: DEFAULT_AVATAR,
         },
       };
-      localStorage.setItem(ADMIN_SESSION_KEY, 'rabin1122_authenticated');
-      localStorage.removeItem('admin_user');
+
       setUser(adminUser);
       await syncProfile(adminUser);
-      return { user: adminUser };
     }
 
-    // Normal user authentication via Supabase Auth
+    return data;
+  };
+
+  // General user sign in
+  const signIn = async (email, password) => {
+    const cleanEmail = email.trim().toLowerCase();
+
+    // Route admin credentials to hardened admin endpoint
+    if (cleanEmail === AUTHORIZED_ADMIN_EMAIL) {
+      return await signInAdmin(cleanEmail, password);
+    }
+
     const { data, error } = await supabase.auth.signInWithPassword({
       email: cleanEmail,
-      password: password,
+      password,
     });
 
     if (error) throw error;
@@ -452,7 +409,7 @@ export function AuthProvider({ children }) {
 
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
-      password: password,
+      password,
       options: {
         data: {
           username: cleanUsername,
@@ -477,19 +434,24 @@ export function AuthProvider({ children }) {
       await supabase.auth.signOut();
     } catch (_e) {}
     try {
-      localStorage.removeItem(ADMIN_SESSION_KEY);
-      localStorage.removeItem('admin_user');
-      localStorage.removeItem('plutora_token');
-      localStorage.removeItem('plutora_user');
-      localStorage.removeItem('555_admin_token');
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch (_e) {}
+    try {
+      localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
       localStorage.removeItem('syndicate_discord_user');
       localStorage.removeItem('syndicate_discord_return_url');
     } catch {}
     setUser(null);
   };
 
-  // Strictly check if current logged in user is rookeh4@gmail.com
-  const isAdmin = Boolean(user && user.email?.toLowerCase().trim() === AUTHORIZED_ADMIN_EMAIL);
+  // Check if current authenticated user has admin privileges
+  const isAdmin = Boolean(
+    user && (
+      user.role === 'admin' ||
+      user.isAdmin ||
+      user.email?.toLowerCase().trim() === AUTHORIZED_ADMIN_EMAIL
+    )
+  );
 
   // Check if current user is signed in with Discord
   const isDiscordAuthenticated = Boolean(
@@ -514,6 +476,8 @@ export function AuthProvider({ children }) {
         applyDiscordUser,
         signInWithDiscord,
         signInWithDemoDiscord,
+        signInAdmin,
+        verifyAdmin2FA,
         updateProfile,
         signIn,
         signUp,

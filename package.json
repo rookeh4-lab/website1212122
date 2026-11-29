@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "server": "node server/standalone.js",
-    "bot": "node discord-bot-src/index.js"
+    "bot": "node discord-bot-src/index.js",
+    "test": "node tests/security_audit_test.mjs && node tests/comprehensive_security_test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",

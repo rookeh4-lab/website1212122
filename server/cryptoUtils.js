@@ -253,3 +253,92 @@ export function verifyPortalToken(token) {
     return null;
   }
 }
+
+/**
+ * Standard RFC 6238 TOTP (Time-based One-Time Password) generation
+ * @param {string|Buffer} secret - Shared secret key
+ * @param {number} [timeStepSeconds=30]
+ * @returns {string} 6-digit TOTP token
+ */
+export function generateTotp(secret, timeStepSeconds = 30) {
+  const epoch = Math.floor(Date.now() / 1000);
+  const timeStep = Math.floor(epoch / timeStepSeconds);
+  const buf = Buffer.alloc(8);
+  buf.writeBigInt64BE(BigInt(timeStep), 0);
+  const hmac = crypto.createHmac('sha1', secret).update(buf).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const code = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1000000;
+  return String(code).padStart(6, '0');
+}
+
+/**
+ * Standard RFC 6238 TOTP token verification with time window drift tolerance
+ * @param {string|Buffer} secret - Shared secret key
+ * @param {string} code - 6-digit code to verify
+ * @param {number} [window=1] - Number of time steps to allow before/after current
+ * @param {number} [timeStepSeconds=30]
+ * @returns {boolean}
+ */
+export function verifyTotp(secret, code, window = 1, timeStepSeconds = 30) {
+  if (!code || typeof code !== 'string') return false;
+  const cleanCode = code.trim();
+  if (cleanCode.length !== 6 || !/^\d{6}$/.test(cleanCode)) return false;
+
+  const epoch = Math.floor(Date.now() / 1000);
+  const currentStep = Math.floor(epoch / timeStepSeconds);
+  for (let i = -window; i <= window; i++) {
+    const step = currentStep + i;
+    const buf = Buffer.alloc(8);
+    buf.writeBigInt64BE(BigInt(step), 0);
+    const hmac = crypto.createHmac('sha1', secret).update(buf).digest();
+    const offset = hmac[hmac.length - 1] & 0x0f;
+    const expected = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1000000;
+    const expectedStr = String(expected).padStart(6, '0');
+    if (crypto.timingSafeEqual(Buffer.from(cleanCode), Buffer.from(expectedStr))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * AES-256-GCM Authenticated Encryption for sensitive data at rest
+ * @param {string|object} data
+ * @param {string} encryptionKey
+ * @returns {string} iv.ciphertext.tag in base64url format
+ */
+export function encryptAes256Gcm(data, encryptionKey) {
+  const key = crypto.createHash('sha256').update(String(encryptionKey)).digest();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const plaintext = typeof data === 'string' ? data : JSON.stringify(data);
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('base64url')}.${encrypted.toString('base64url')}.${tag.toString('base64url')}`;
+}
+
+/**
+ * AES-256-GCM Authenticated Decryption
+ * @param {string} encryptedString
+ * @param {string} encryptionKey
+ * @returns {string|null} Plaintext string, or null on decryption/integrity failure
+ */
+export function decryptAes256Gcm(encryptedString, encryptionKey) {
+  try {
+    if (!encryptedString || typeof encryptedString !== 'string') return null;
+    const parts = encryptedString.split('.');
+    if (parts.length !== 3) return null;
+    const [ivB64, dataB64, tagB64] = parts;
+    const key = crypto.createHash('sha256').update(String(encryptionKey)).digest();
+    const iv = Buffer.from(ivB64, 'base64url');
+    const encrypted = Buffer.from(dataB64, 'base64url');
+    const tag = Buffer.from(tagB64, 'base64url');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
+    return decrypted.toString('utf8');
+  } catch {
+    return null;
+  }
+}
+

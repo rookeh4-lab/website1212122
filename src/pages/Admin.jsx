@@ -21,54 +21,22 @@ import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 
 const AUTHORIZED_ADMIN_EMAIL = 'rookeh4@gmail.com';
-const DISCORD_WEBHOOK_URL = 'https://discord.com/api/webhooks/1575153678103617576/MgvyY65lJpz7uLLdC-udALpoRxdN_C7hNjvCf3X2YvK4DZyodDNl9LFOsso9uxvwn95J';
 
+// Server-side broadcast to Discord without leaking webhook URLs in client code
 export const sendDiscordClientNotification = async (resource) => {
-  if (!DISCORD_WEBHOOK_URL) return false;
   try {
-    const origin = window.location.origin || 'https://rookeh4-lab.github.io/website1212122';
-    const clientPageUrl = `${origin}/#/resource/${resource.slug || resource.id}`;
-    
-    let imageUrl = resource.thumbnail_url;
-    if (!imageUrl && resource.screenshots && resource.screenshots.length > 0) {
-      imageUrl = resource.screenshots[0];
-    }
-    if (!imageUrl) {
-      imageUrl = 'https://ooxshxykdujgxcyezofo.supabase.co/storage/v1/object/public/client-images/rain-avatar.jpg';
-    }
-
-    const payload = {
-      content: `@here 🚀 **New Client Release Published to Client Syndicate!**\nDirect Link: ${clientPageUrl}`,
-      embeds: [{
-        title: `⚡ ${resource.title}`,
-        url: clientPageUrl,
-        description: resource.description || `Verified release of **${resource.title}** is now available for direct download.`,
-        color: resource.is_featured ? 0xff5500 : 0x00f0ff,
-        fields: [
-          { name: '📦 Category', value: resource.category || 'Clients', inline: true },
-          { name: '🎮 Version', value: resource.version || '1.21.11', inline: true },
-          { name: '⚙️ Loader', value: resource.loader || 'Fabric', inline: true },
-          { name: '🛡️ Integrity', value: resource.is_clean ? '✅ Clean & Verified' : '⚠️ Community Test', inline: true },
-          { name: '💾 File', value: `\`${resource.client_file_name || 'release.jar'}\` (${resource.client_file_size || 'N/A'})`, inline: true },
-          { name: '👑 Publisher', value: resource.author_name || 'rain', inline: true }
-        ],
-        image: { url: imageUrl },
-        footer: {
-          text: 'Client Syndicate • Direct Downloads Only • No Ads • No Linkvertise',
-          icon_url: resource.author_avatar || 'https://ooxshxykdujgxcyezofo.supabase.co/storage/v1/object/public/client-images/rain-avatar.jpg'
-        },
-        timestamp: new Date().toISOString()
-      }]
-    };
-
-    const res = await fetch(DISCORD_WEBHOOK_URL, {
+    const adminToken = localStorage.getItem('syndicate_admin_token');
+    const res = await fetch('/api/admin/broadcast-release', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      headers: {
+        'Content-Type': 'application/json',
+        ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+      },
+      body: JSON.stringify({ resource }),
     });
     return res.ok || res.status === 204;
   } catch (err) {
-    console.warn('Discord webhook failed:', err);
+    console.warn('Discord webhook notification error:', err);
     return false;
   }
 };
@@ -90,7 +58,7 @@ const PRESET_IMAGES = [
 
 export default function AdminPage() {
   const navigate = useNavigate();
-  const { user, profile, isAdmin, signIn, signOut } = useAuth();
+  const { user, profile, isAdmin, signInAdmin, verifyAdmin2FA, signOut } = useAuth();
 
   // Admin Dashboard State
   const [resources, setResources] = useState([]);
@@ -99,9 +67,12 @@ export default function AdminPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  // Login Gate State (if not logged in)
-  const [emailInput, setEmailInput] = useState('');
+  // Login Gate & Two-Factor Authentication State
+  const [emailInput, setEmailInput] = useState('rookeh4@gmail.com');
   const [passwordInput, setPasswordInput] = useState('');
+  const [authStep, setAuthStep] = useState('credentials'); // 'credentials' | '2fa'
+  const [challengeToken, setChallengeToken] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
   const [gateLoading, setGateLoading] = useState(false);
   const [gateError, setGateError] = useState('');
   const [broadcastingId, setBroadcastingId] = useState(null);
@@ -491,29 +462,52 @@ export default function AdminPage() {
   };
 
   // ------------------------------------------------------------------
-  // 1. ACCESS GATE (Protected Administrator Portal)
+  // 1. ACCESS GATE (Protected Administrator Portal with Mandatory 2FA)
   // ------------------------------------------------------------------
   if (!isAdmin) {
-    const handleGateLogin = async (e) => {
+    const handleCredentialsSubmit = async (e) => {
       e?.preventDefault();
       setGateError('');
 
-      if (passwordInput !== 'rabin1122') {
-        setGateError('Incorrect administrator password. Access denied.');
+      const clean = (emailInput || AUTHORIZED_ADMIN_EMAIL).trim().toLowerCase();
+      if (!clean) {
+        setGateError('Please provide an administrator email address.');
         return;
       }
-
-      const clean = (emailInput || AUTHORIZED_ADMIN_EMAIL).trim().toLowerCase();
-      if (clean !== AUTHORIZED_ADMIN_EMAIL) {
-        setGateError('Invalid administrator credentials.');
+      if (!passwordInput) {
+        setGateError('Please enter administrator password.');
         return;
       }
 
       try {
         setGateLoading(true);
-        await signIn(AUTHORIZED_ADMIN_EMAIL, 'rabin1122');
+        const res = await signInAdmin(clean, passwordInput);
+        if (res.require2FA) {
+          setChallengeToken(res.challengeToken);
+          setAuthStep('2fa');
+          setMessage(res.message || 'Please enter your 6-digit administrator 2FA code.');
+        }
       } catch (err) {
         setGateError(err.message || 'Authentication failed. Please verify credentials.');
+      } finally {
+        setGateLoading(false);
+      }
+    };
+
+    const handle2FASubmit = async (e) => {
+      e?.preventDefault();
+      setGateError('');
+
+      if (!twoFactorCode || twoFactorCode.trim().length !== 6) {
+        setGateError('Please enter a valid 6-digit 2FA verification code.');
+        return;
+      }
+
+      try {
+        setGateLoading(true);
+        await verifyAdmin2FA(challengeToken, twoFactorCode.trim());
+      } catch (err) {
+        setGateError(err.message || '2FA verification failed. Please try again.');
       } finally {
         setGateLoading(false);
       }
@@ -556,7 +550,9 @@ export default function AdminPage() {
           </h2>
 
           <p style={{ fontSize: '0.86rem', color: '#94a3b8', marginBottom: '24px' }}>
-            Enter administrator credentials to manage releases and client uploads.
+            {authStep === 'credentials'
+              ? 'Enter verified administrator credentials to access the portal.'
+              : 'Two-Factor Authentication: Enter your 6-digit TOTP code.'}
           </p>
 
           {user && (
@@ -576,56 +572,122 @@ export default function AdminPage() {
             </div>
           )}
 
-          <form onSubmit={handleGateLogin} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <input
-              type="email"
-              value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
-              placeholder="Admin Email"
-              style={{
-                width: '100%',
-                padding: '11px 16px',
-                borderRadius: '8px',
-                background: '#090e1a',
-                border: '1px solid #1e2f4a',
-                color: '#ffffff',
-                fontSize: '0.90rem',
-                outline: 'none',
-              }}
-            />
+          {authStep === 'credentials' ? (
+            <form onSubmit={handleCredentialsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <input
+                type="email"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="Admin Email"
+                required
+                style={{
+                  width: '100%',
+                  padding: '11px 16px',
+                  borderRadius: '8px',
+                  background: '#090e1a',
+                  border: '1px solid #1e2f4a',
+                  color: '#ffffff',
+                  fontSize: '0.90rem',
+                  outline: 'none',
+                }}
+              />
 
-            <input
-              type="password"
-              value={passwordInput}
-              onChange={(e) => setPasswordInput(e.target.value)}
-              placeholder="Admin Password"
-              style={{
-                width: '100%',
-                padding: '11px 16px',
-                borderRadius: '8px',
-                background: '#090e1a',
-                border: '1px solid #1e2f4a',
-                color: '#ffffff',
-                fontSize: '0.90rem',
-                outline: 'none',
-              }}
-            />
+              <input
+                type="password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Admin Password"
+                required
+                style={{
+                  width: '100%',
+                  padding: '11px 16px',
+                  borderRadius: '8px',
+                  background: '#090e1a',
+                  border: '1px solid #1e2f4a',
+                  color: '#ffffff',
+                  fontSize: '0.90rem',
+                  outline: 'none',
+                }}
+              />
 
-            {gateError && (
-              <div style={{ color: '#f87171', fontSize: '0.82rem', textAlign: 'left' }}>
-                {gateError}
+              {gateError && (
+                <div style={{ color: '#f87171', fontSize: '0.82rem', textAlign: 'left' }}>
+                  {gateError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={gateLoading}
+                className="btn-gold"
+                style={{ padding: '10px 20px', fontSize: '0.90rem', width: '100%' }}
+              >
+                {gateLoading ? 'Authenticating...' : 'Continue to 2FA'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handle2FASubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ textAlign: 'left', fontSize: '0.82rem', color: '#38bdf8' }}>
+                ✓ Primary credentials verified. Enter 6-digit 2FA code:
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={gateLoading}
-              className="btn-gold"
-              style={{ padding: '10px 20px', fontSize: '0.90rem', width: '100%' }}
-            >
-              {gateLoading ? 'Authenticating...' : 'Sign In as Admin'}
-            </button>
-          </form>
+              <input
+                type="text"
+                maxLength={6}
+                value={twoFactorCode}
+                onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="000000"
+                autoFocus
+                required
+                style={{
+                  width: '100%',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  background: '#090e1a',
+                  border: '1px solid #38bdf8',
+                  color: '#ffffff',
+                  fontSize: '1.25rem',
+                  letterSpacing: '0.3em',
+                  textAlign: 'center',
+                  outline: 'none',
+                }}
+              />
+
+              {gateError && (
+                <div style={{ color: '#f87171', fontSize: '0.82rem', textAlign: 'left' }}>
+                  {gateError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={gateLoading || twoFactorCode.length !== 6}
+                className="btn-gold"
+                style={{ padding: '10px 20px', fontSize: '0.90rem', width: '100%' }}
+              >
+                {gateLoading ? 'Verifying 2FA...' : 'Verify 2FA & Access Dashboard'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthStep('credentials');
+                  setGateError('');
+                  setTwoFactorCode('');
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#64748b',
+                  fontSize: '0.80rem',
+                  cursor: 'pointer',
+                  padding: '4px',
+                }}
+              >
+                ← Back to credentials
+              </button>
+            </form>
+          )}
         </div>
       </div>
     );

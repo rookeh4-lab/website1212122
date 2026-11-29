@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import WebSocket from 'ws';
 import { verifyPortalToken } from './cryptoUtils.js';
@@ -11,14 +12,18 @@ if (typeof global !== 'undefined' && !global.WebSocket) {
 }
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const supabaseServiceKey =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  '';
 
 export function isSupabaseConfigured() {
   return Boolean(supabaseUrl && supabaseServiceKey);
 }
 
 if (!isSupabaseConfigured()) {
-  console.error('[SupabaseAdmin] SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing from environment variables.');
+  console.warn('[SupabaseAdmin] SUPABASE_URL or Supabase API key is missing from environment variables.');
 }
 
 export const supabaseAdmin = isSupabaseConfigured()
@@ -182,13 +187,31 @@ export function isOwnerEmail(email) {
 }
 
 /**
- * Express Middleware: Require Admin Privileges
+ * Constant-time comparison for sensitive credentials
+ */
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Express Middleware: Require Admin Privileges (Role-based & Token verified)
  */
 export async function requireAdmin(req, res, next) {
-  // Check optional master admin secret header (useful for automation / direct access)
-  const masterSecret = process.env.ADMIN_SECRET || '555admin2026';
+  // Check optional server-configured master admin key header with strict constant-time comparison
+  const configuredMasterSecret = process.env.ADMIN_SECRET;
   const providedSecret = req.headers['x-admin-secret'] || req.headers['x-admin-key'];
-  if (providedSecret && (providedSecret === masterSecret || providedSecret === '555client_super_secret_admin_2026')) {
+
+  if (
+    configuredMasterSecret &&
+    typeof configuredMasterSecret === 'string' &&
+    configuredMasterSecret.trim().length >= 16 &&
+    providedSecret &&
+    safeEqual(providedSecret, configuredMasterSecret)
+  ) {
     if (!req.user) req.user = { id: 'admin-master', email: 'rookeh4@gmail.com' };
     if (!req.profile) req.profile = { id: 'admin-master', email: 'rookeh4@gmail.com', role: 'admin' };
     return next();
@@ -203,7 +226,7 @@ export async function requireAdmin(req, res, next) {
     }
 
     if (req.isPortalKey) {
-      return res.status(403).json({ error: 'Administrator access requires account sign-in or admin key' });
+      return res.status(403).json({ error: 'Administrator access requires authenticated administrative account' });
     }
 
     return res.status(403).json({ error: 'Administrator access required' });

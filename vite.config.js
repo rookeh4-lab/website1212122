@@ -23,4 +23,10 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    sourcemap: false, // Prevent exposure of source code in production
+    minify: 'esbuild',
+    target: 'es2020',
+    chunkSizeWarningLimit: 1000,
+  },
 });
