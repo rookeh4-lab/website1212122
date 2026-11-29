@@ -710,11 +710,12 @@ export default function LoginPage() {
               boxShadow: '0 0 18px rgba(56, 189, 248, 0.25)',
             }}
           />
-          <h1 style={{ fontSize: '1.45rem', fontWeight: '800', color: '#ffffff', letterSpacing: '-0.02em', marginBottom: '4px' }}>
-            Client Syndicate
+          <h1 style={{ fontSize: '1.45rem', fontWeight: '800', color: '#ffffff', letterSpacing: '-0.02em', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+            <span>Client Syndicate</span>
+            <span className="tree-animated">🎄</span>
           </h1>
-          <p style={{ fontSize: '0.86rem', color: '#94a3b8' }}>
-            {mode === 'login' ? 'Sign in with your email account' : 'Create a new Syndicate member account'}
+          <p style={{ fontSize: '0.84rem', color: '#94a3b8' }}>
+            <span className="bell-animated">🔔</span> {mode === 'login' ? 'Sign in with Discord or email' : 'Create a new Syndicate member account'}
           </p>
         </div>
 

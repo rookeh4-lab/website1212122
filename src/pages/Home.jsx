@@ -189,12 +189,12 @@ export default function Home() {
   });
   const [loading, setLoading] = useState(false);
 
-  // Category list - Strictly Clients, Source Codes, Tools
+  // Category list - Strictly Clients, Source Codes, Tools (Christmas Holiday Edition)
   const categories = [
-    { name: 'All', id: 'All' },
-    { name: 'Clients', id: 'Clients' },
-    { name: 'Source Codes', id: 'Source Codes' },
-    { name: 'Tools', id: 'Tools' },
+    { name: 'All', id: 'All', icon: '❄️' },
+    { name: 'Clients', id: 'Clients', icon: '🎄' },
+    { name: 'Source Codes', id: 'Source Codes', icon: '🎁' },
+    { name: 'Tools', id: 'Tools', icon: '🔔' },
   ];
 
   // Fetch all resources with resilient fallback and real-time updates
@@ -576,9 +576,9 @@ export default function Home() {
             ) : (
               <Link
                 to="/login"
-                className="btn-gold"
+                className="btn-christmas-red"
                 style={{
-                  padding: '7px 16px',
+                  padding: '7px 18px',
                   fontSize: '0.82rem',
                   gap: '6px',
                   display: 'inline-flex',
@@ -587,13 +587,14 @@ export default function Home() {
               >
                 <DiscordIcon size={14} color="#ffffff" />
                 <span>Sign In</span>
+                <span className="bell-animated" style={{ fontSize: '13px' }}>🔔</span>
               </Link>
             )}
           </div>
         </header>
 
         {/* ------------------------------------------------------------------
-            2. Hero Branding Section
+            2. Hero Branding Section (Christmas Holiday Theme)
             ------------------------------------------------------------------ */}
         <div style={{ marginBottom: '32px' }}>
           <div
@@ -606,7 +607,13 @@ export default function Home() {
             }}
           >
             <div style={{ flex: 1, minWidth: '280px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                <span className="badge-christmas">
+                  <span className="bell-animated">🔔</span>
+                  <span>MERRY CHRISTMAS 2026</span>
+                  <span className="tree-animated">🎄</span>
+                </span>
+
                 <span
                   style={{
                     display: 'inline-flex',
@@ -627,31 +634,61 @@ export default function Home() {
                 </span>
               </div>
 
-              {/* ONLY "Client Syndicate" */}
+              {/* Title with Snowy Bell & Christmas Tree */}
               <h1
                 style={{
-                  fontSize: '2.4rem',
+                  fontSize: '2.5rem',
                   lineHeight: '1.2',
-                  marginBottom: '8px',
+                  marginBottom: '10px',
                   fontWeight: '800',
                   letterSpacing: '-0.025em',
                   color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  flexWrap: 'wrap',
                 }}
               >
-                Client Syndicate
+                <span>Client Syndicate</span>
+                <span className="tree-animated" style={{ fontSize: '2.1rem' }}>🎄</span>
+                <span style={{ fontSize: '1.6rem', color: '#ef4444' }}>❄️</span>
               </h1>
 
               <p
                 style={{
-                  fontSize: '0.94rem',
-                  color: '#94a3b8',
-                  marginBottom: '18px',
+                  fontSize: '0.96rem',
+                  color: '#cbd5e1',
+                  marginBottom: '20px',
+                  maxWidth: '640px',
+                  lineHeight: '1.55',
                 }}
               >
-                Minecraft clients, source codes &amp; developer tools. Direct downloads only.
+                Celebrate Christmas with verified Minecraft clients, source codes &amp; developer tools. Snowy bells, instant direct downloads &amp; holiday releases. 🎅🔔✨
               </p>
 
-              {/* Stats Pill Row (Uploads, Downloads, Members - NO saved money, NO online) */}
+              {/* Main Holiday Buttons on Home Page */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '22px' }}>
+                <a
+                  href="#resources-grid"
+                  className="btn-christmas-red"
+                  style={{ padding: '10px 22px', fontSize: '0.88rem' }}
+                >
+                  <span className="tree-animated">🎄</span>
+                  <span>Explore Holiday Releases</span>
+                </a>
+                <a
+                  href="https://discord.gg/AxB7PuYmM"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-christmas-green"
+                  style={{ padding: '10px 22px', fontSize: '0.88rem' }}
+                >
+                  <span className="bell-animated">🔔</span>
+                  <span>Holiday Discord Community</span>
+                </a>
+              </div>
+
+              {/* Stats Pill Row */}
               <div
                 style={{
                   display: 'flex',
@@ -666,12 +703,12 @@ export default function Home() {
                 </div>
 
                 <div className="stat-pill-item">
-                  <Download size={13} style={{ color: '#38bdf8' }} />
+                  <Download size={13} style={{ color: '#10b981' }} />
                   <span><strong>{totalDownloads}</strong> downloads</span>
                 </div>
 
                 <div className="stat-pill-item">
-                  <Users size={13} style={{ color: '#94a3b8' }} />
+                  <Users size={13} style={{ color: '#f59e0b' }} />
                   <span><strong>{discordMembers.toLocaleString()}</strong> members</span>
                 </div>
               </div>
@@ -700,7 +737,13 @@ export default function Home() {
                 key={cat.name}
                 onClick={() => setActiveCategory(cat.name)}
                 className={`cat-pill ${isSelected ? 'on' : ''}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
               >
+                <span>{cat.icon}</span>
                 <span>{cat.name}</span>
               </button>
             );
@@ -807,7 +850,7 @@ export default function Home() {
             </button>
           </div>
         ) : (
-          <div className="resource-grid" key={activeCategory}>
+          <div id="resources-grid" className="resource-grid" key={activeCategory}>
             {filteredResources.map((resource) => (
               <ResourceCard key={resource.id} resource={resource} />
             ))}

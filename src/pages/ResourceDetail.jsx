@@ -235,12 +235,18 @@ export default function ResourceDetail() {
         </div>
 
         {/* ------------------------------------------------------------------
-            CARD 1: Title Header Card (Exact Attachment 3 Layout)
+            CARD 1: Title Header Card (Christmas Winter Edition)
             ------------------------------------------------------------------ */}
-        <div className="detail-card-glass">
+        <div className="detail-card-glass card-holiday-frost">
           {/* Category Top Breadcrumb */}
-          <div style={{ fontSize: '0.82rem', fontWeight: '600', color: '#818cf8', marginBottom: '8px' }}>
-            {categoryName}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: '600', color: '#818cf8' }}>
+              {categoryName}
+            </div>
+            <div className="badge-christmas">
+              <span className="bell-animated">🔔</span>
+              <span>Winter Release ❄️</span>
+            </div>
           </div>
 
           {/* Title */}
@@ -358,9 +364,9 @@ export default function ResourceDetail() {
         </div>
 
         {/* ------------------------------------------------------------------
-            CARD 2: Description Card (Exact Attachment 3 Layout)
+            CARD 2: Description Card
             ------------------------------------------------------------------ */}
-        <div className="detail-card-glass">
+        <div className="detail-card-glass card-holiday-frost">
           <div style={{ fontSize: '1.05rem', fontWeight: '700', color: '#ffffff', marginBottom: '14px' }}>
             Description
           </div>
@@ -415,12 +421,13 @@ export default function ResourceDetail() {
         </div>
 
         {/* ------------------------------------------------------------------
-            CARD 3: Downloads Card (Gated by Discord OAuth)
+            CARD 3: Downloads Card (Gated by Discord OAuth - Christmas Edition)
             ------------------------------------------------------------------ */}
-        <div className="detail-card-glass">
+        <div className="detail-card-glass card-holiday-frost">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-            <div style={{ fontSize: '1.05rem', fontWeight: '700', color: '#ffffff' }}>
-              Downloads
+            <div style={{ fontSize: '1.05rem', fontWeight: '700', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span>Downloads</span>
+              <span className="bell-animated" style={{ fontSize: '14px' }}>🔔</span>
             </div>
 
             {/* Discord Requirement Status Pill */}

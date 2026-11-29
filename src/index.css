@@ -963,3 +963,107 @@ body {
 .fade-in {
   animation: fadeIn 0.3s var(--ease-out) forwards;
 }
+
+/* ==============================================================================
+   CHRISTMAS HOLIDAY THEME STYLING
+   ============================================================================== */
+
+/* Festive Holiday Buttons */
+.btn-christmas-red {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 9999px;
+  border: 1px solid rgba(254, 202, 202, 0.4);
+  box-shadow: 0 4px 18px rgba(239, 68, 68, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-christmas-red:hover {
+  background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+  box-shadow: 0 6px 24px rgba(239, 68, 68, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transform: translateY(-1.5px);
+  color: #ffffff;
+}
+
+.btn-christmas-green {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 9999px;
+  border: 1px solid rgba(167, 243, 208, 0.4);
+  box-shadow: 0 4px 18px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-christmas-green:hover {
+  background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+  box-shadow: 0 6px 24px rgba(16, 185, 129, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transform: translateY(-1.5px);
+  color: #ffffff;
+}
+
+/* Festive Bell ringing animation */
+@keyframes bellRing {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(14deg); }
+  40% { transform: rotate(-14deg); }
+  60% { transform: rotate(8deg); }
+  80% { transform: rotate(-8deg); }
+}
+
+.bell-animated {
+  display: inline-block;
+  animation: bellRing 2.4s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+/* Christmas Tree Twinkle */
+@keyframes treeTwinkle {
+  0%, 100% { filter: drop-shadow(0 0 4px #10b981); opacity: 1; }
+  50% { filter: drop-shadow(0 0 12px #34d399); opacity: 0.85; }
+}
+
+.tree-animated {
+  display: inline-block;
+  animation: treeTwinkle 2s ease-in-out infinite;
+}
+
+/* Christmas Holiday Badge */
+.badge-christmas {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.18) 0%, rgba(16, 185, 129, 0.18) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.25);
+}
+
+/* Frosty Card Accents */
+.card-holiday-frost {
+  position: relative;
+  border-top: 1px solid rgba(224, 242, 254, 0.35) !important;
+  box-shadow: 0 -1px 12px rgba(186, 230, 253, 0.1) !important;
+}

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import Snowfall from './components/Snowfall';
 import Home from './pages/Home';
 import Browse from './pages/Browse';
 import ResourceDetail from './pages/ResourceDetail';
@@ -30,6 +31,7 @@ function AppShell() {
       }}
     >
       <div className="bg-veil" />
+      <Snowfall flakeCount={50} />
       <ScrollToTop />
       <Navbar />
       <main style={{ flex: 1 }}>

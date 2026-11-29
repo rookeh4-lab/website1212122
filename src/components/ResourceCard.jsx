@@ -18,7 +18,7 @@ export default function ResourceCard({ resource }) {
   const isClean = resource.is_clean !== false && resource.status !== 'unverified';
 
   return (
-    <div className={`resource-card-clean ${isHot ? 'card-hot-flame' : ''}`}>
+    <div className={`resource-card-clean card-holiday-frost ${isHot ? 'card-hot-flame' : ''}`}>
       {/* 16:9 Thumbnail Area with Floating Badges */}
       <div
         style={{

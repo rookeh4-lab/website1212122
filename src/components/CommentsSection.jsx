@@ -26,98 +26,7 @@ function formatCommentTime(dateString) {
   return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
-const COMMON_EMOJIS = ['😊', '🔥', '💀', '👍', '👎', '❤️', '⚡', '😎', '😂', '🙄', '✨', '💜'];
-
-const INITIAL_SCREENSHOT_COMMENTS = [
-  {
-    id: 'shot-1',
-    author_name: 'kiba',
-    author_avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100',
-    author_level: 1,
-    author_role: 'MEMBER',
-    content: 'donut slop',
-    score: 0,
-    created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-    replies: [],
-  },
-  {
-    id: 'shot-2',
-    author_name: 'Koala',
-    author_avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100',
-    author_level: 1,
-    author_role: 'MEMBER',
-    content: 'clickgui bind is K, not right shift',
-    score: 0,
-    created_at: new Date(Date.now() - 3600000 * 3).toISOString(),
-    replies: [],
-  },
-  {
-    id: 'shot-3',
-    author_name: 'christmas zal',
-    author_avatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=100',
-    author_level: 1,
-    author_role: 'MEMBER',
-    content: 'bad',
-    score: -1,
-    created_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-    replies: [],
-  },
-  {
-    id: 'shot-4',
-    author_name: 'zSleeping',
-    author_avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100',
-    author_level: 1,
-    author_role: 'MEMBER',
-    content: 'click gui isnt working for me',
-    score: 0,
-    created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-    replies: [
-      {
-        id: 'reply-seed-1',
-        author_name: 'rain',
-        author_avatar: 'https://ooxshxykdujgxcyezofo.supabase.co/storage/v1/object/public/client-images/rain-avatar.jpg',
-        author_level: 1,
-        author_role: 'ADMIN',
-        content: '@zSleeping make sure you extract the jar to your .minecraft/mods folder and run Fabric 1.21.11!',
-        score: 3,
-        created_at: new Date(Date.now() - 3600000 * 4.5).toISOString(),
-      }
-    ],
-  },
-  {
-    id: 'shot-5',
-    author_name: 'Skiddy',
-    author_avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=100',
-    author_level: 1,
-    author_role: 'MEMBER',
-    content: 'Mid',
-    score: 0,
-    created_at: new Date(Date.now() - 3600000 * 6).toISOString(),
-    replies: [],
-  },
-  {
-    id: 'shot-6',
-    author_name: 'Ghost',
-    author_avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=100',
-    author_level: 1,
-    author_role: 'MEMBER',
-    content: 'Bad',
-    score: 4,
-    created_at: new Date(Date.now() - 3600000 * 7).toISOString(),
-    replies: [],
-  },
-  {
-    id: 'shot-7',
-    author_name: 'Raidentypo',
-    author_avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100',
-    author_level: 1,
-    author_role: 'MEMBER',
-    content: 'Good',
-    score: -4,
-    created_at: new Date(Date.now() - 3600000 * 8).toISOString(),
-    replies: [],
-  },
-];
+const COMMON_EMOJIS = ['😊', '🔥', '💀', '👍', '👎', '❤️', '⚡', '😎', '😂', '🙄', '✨', '🎄', '❄️', '🔔'];
 
 export default function CommentsSection({ resourceId, resourceTitle }) {
   const { user, profile, isDiscordAuthenticated, signInWithDiscord, isAdmin } = useAuth();
@@ -143,29 +52,14 @@ export default function CommentsSection({ resourceId, resourceTitle }) {
   const storageKey = useMemo(() => `syndicate_comments_v2_${resourceId || 'default'}`, [resourceId]);
   const textareaRef = useRef(null);
 
-  // Load comments with persistence
+  // Load ONLY real comments (filter out any old fake/seed comments)
   useEffect(() => {
     let active = true;
     async function load() {
       try {
         setLoading(true);
 
-        // 1. Try local storage first
-        const local = localStorage.getItem(storageKey);
-        if (local) {
-          try {
-            const parsed = JSON.parse(local);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              if (active) {
-                setComments(parsed);
-                setLoading(false);
-                return;
-              }
-            }
-          } catch {}
-        }
-
-        // 2. Try Supabase
+        // 1. Try Supabase first for real comments
         if (resourceId) {
           try {
             const { data } = await supabase
@@ -174,31 +68,55 @@ export default function CommentsSection({ resourceId, resourceTitle }) {
               .eq('resource_id', String(resourceId))
               .order('created_at', { ascending: false });
 
-            if (data && data.length > 0 && active) {
-              const mapped = data.map((d) => ({
-                id: d.id,
-                author_name: d.author_name,
-                author_avatar: d.author_avatar,
-                author_level: 1,
-                author_role: d.author_role || 'MEMBER',
-                content: d.content,
-                score: d.likes_count || 0,
-                created_at: d.created_at,
-                replies: Array.isArray(d.replies) ? d.replies : [],
-              }));
-              setComments(mapped);
-              localStorage.setItem(storageKey, JSON.stringify(mapped));
-              setLoading(false);
-              return;
+            if (data && active) {
+              const realComments = data
+                .filter((d) => !String(d.id).startsWith('shot-') && !String(d.id).startsWith('seed-'))
+                .map((d) => ({
+                  id: d.id,
+                  author_name: d.author_name,
+                  author_avatar: d.author_avatar,
+                  author_level: 1,
+                  author_role: d.author_role || 'MEMBER',
+                  content: d.content,
+                  score: d.likes_count || 0,
+                  created_at: d.created_at,
+                  replies: Array.isArray(d.replies) ? d.replies : [],
+                }));
+
+              if (realComments.length > 0) {
+                setComments(realComments);
+                localStorage.setItem(storageKey, JSON.stringify(realComments));
+                setLoading(false);
+                return;
+              }
             }
           } catch {}
         }
 
-        // 3. Fallback to screenshot seed comments
-        if (active) {
-          setComments(INITIAL_SCREENSHOT_COMMENTS);
+        // 2. Check local storage, strictly filtering out any fake/seed comments
+        const local = localStorage.getItem(storageKey);
+        if (local) {
           try {
-            localStorage.setItem(storageKey, JSON.stringify(INITIAL_SCREENSHOT_COMMENTS));
+            const parsed = JSON.parse(local);
+            if (Array.isArray(parsed)) {
+              const realOnly = parsed.filter(
+                (c) => !String(c.id).startsWith('shot-') && !String(c.id).startsWith('seed-')
+              );
+              if (active) {
+                setComments(realOnly);
+                localStorage.setItem(storageKey, JSON.stringify(realOnly));
+                setLoading(false);
+                return;
+              }
+            }
+          } catch {}
+        }
+
+        // 3. If no real comments, start with empty array
+        if (active) {
+          setComments([]);
+          try {
+            localStorage.setItem(storageKey, JSON.stringify([]));
           } catch {}
         }
       } finally {
@@ -573,7 +491,28 @@ export default function CommentsSection({ resourceId, resourceTitle }) {
           2. COMMENTS LIST (Exact Visual Matching to Screenshot)
           ------------------------------------------------------------- */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-        {comments.map((comment) => {
+        {comments.length === 0 ? (
+          <div
+            style={{
+              padding: '36px 20px',
+              textAlign: 'center',
+              color: '#64748b',
+              fontSize: '0.86rem',
+              background: '#0d1422',
+              borderRadius: '10px',
+              border: '1px dashed #1e293d',
+            }}
+          >
+            <div style={{ fontSize: '1.4rem', marginBottom: '6px' }}>💬</div>
+            <div style={{ fontWeight: '600', color: '#cbd5e1', marginBottom: '2px' }}>
+              No comments yet
+            </div>
+            <div style={{ fontSize: '0.78rem' }}>
+              Be the first to share your thoughts, configs, or keybinds!
+            </div>
+          </div>
+        ) : (
+          comments.map((comment) => {
           const voteKey = comment.id;
           const userVote = userVotes[voteKey] || 0;
           const isReplying = replyingToId === comment.id;
@@ -1034,7 +973,7 @@ export default function CommentsSection({ resourceId, resourceTitle }) {
               </div>
             </div>
           );
-        })}
+        }) )}
       </div>
     </div>
   );

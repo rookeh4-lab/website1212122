@@ -88,11 +88,21 @@ export default function Navbar() {
               fontSize: '1.05rem',
               color: '#ffffff',
               letterSpacing: '-0.02em',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
             }}
           >
             Client Syndicate
+            <span className="tree-animated" style={{ fontSize: '1.05rem' }}>🎄</span>
           </span>
         </Link>
+
+        {/* Center Christmas Holiday Pill */}
+        <div className="badge-christmas" style={{ display: 'none' }} id="navbar-holiday-pill">
+          <span className="bell-animated">🔔</span>
+          <span>Winter Christmas Archive</span>
+        </div>
 
         {/* Center Back to Archive */}
         <Link

@@ -88,6 +88,13 @@ export default function DiscordGateModal({ isOpen, onClose, itemName, returnUrl,
             <DiscordIcon size={32} color="#ffffff" />
           </div>
 
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
+            <span className="badge-christmas">
+              <span className="bell-animated">🔔</span>
+              <span>Holiday Verification 🎄</span>
+            </span>
+          </div>
+
           <h2 style={{ fontSize: '1.45rem', fontWeight: '800', color: '#ffffff', margin: '0 0 6px 0', letterSpacing: '-0.02em' }}>
             Discord Sign-In Required
           </h2>
