@@ -1,8 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { auth, copyText, API_BASE } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
+import DiscordGateModal from '../components/DiscordGateModal';
+import { Lock, ShieldCheck } from 'lucide-react';
 
 export default function Download() {
+  const { isDiscordAuthenticated } = useAuth();
+  const [showDiscordModal, setShowDiscordModal] = useState(false);
   const [searchParams] = useSearchParams();
   const [licenseKey, setLicenseKey] = useState(searchParams.get('key') || '');
   const [loading, setLoading] = useState(false);
@@ -369,18 +374,56 @@ export default function Download() {
             </div>
           </div>
 
-          {/* Download Action Area */}
+          {/* Download Action Area (Gated by Discord OAuth) */}
           <div style={{ textAlign: 'center', padding: '16px 0 24px' }}>
+            {/* Discord Status Indicator */}
+            <div style={{ marginBottom: '16px' }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '5px 12px',
+                  borderRadius: '999px',
+                  background: isDiscordAuthenticated ? 'rgba(16, 185, 129, 0.12)' : 'rgba(88, 101, 242, 0.12)',
+                  border: isDiscordAuthenticated ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(88, 101, 242, 0.35)',
+                  color: isDiscordAuthenticated ? '#10b981' : '#c7d2fe',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                {isDiscordAuthenticated ? (
+                  <>
+                    <ShieldCheck size={14} style={{ color: '#10b981' }} />
+                    <span>Discord Verified Member • Download Unlocked</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock size={13} style={{ color: '#818cf8' }} />
+                    <span>Discord Sign-in Required to Download</span>
+                  </>
+                )}
+              </div>
+            </div>
+
             <a
               href={
-                successData.direct_download_url
-                  ? successData.direct_download_url
-                  : successData.download_url?.startsWith('http')
-                  ? successData.download_url
-                  : `${API_BASE}${successData.download_url.replace(/^\/api/, '')}`
+                isDiscordAuthenticated
+                  ? (successData.direct_download_url
+                    ? successData.direct_download_url
+                    : successData.download_url?.startsWith('http')
+                    ? successData.download_url
+                    : `${API_BASE}${successData.download_url.replace(/^\/api/, '')}`)
+                  : '#discord-required'
               }
+              onClick={(e) => {
+                if (!isDiscordAuthenticated) {
+                  e.preventDefault();
+                  setShowDiscordModal(true);
+                }
+              }}
               download={successData.file_name || 'CrosshairAddons-2.2.0+1.21.11.jar'}
-              target="_blank"
+              target={isDiscordAuthenticated ? "_blank" : undefined}
               rel="noopener noreferrer"
               style={{
                 display: 'inline-flex',
@@ -389,21 +432,34 @@ export default function Download() {
                 gap: '12px',
                 padding: '18px 44px',
                 borderRadius: '14px',
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                background: isDiscordAuthenticated
+                  ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+                  : '#5865F2',
                 color: '#ffffff',
                 fontSize: '17px',
                 fontWeight: 800,
                 textDecoration: 'none',
-                boxShadow: '0 8px 24px rgba(16, 185, 129, 0.4)',
+                boxShadow: isDiscordAuthenticated
+                  ? '0 8px 24px rgba(16, 185, 129, 0.4)'
+                  : '0 8px 24px rgba(88, 101, 242, 0.4)',
+                cursor: 'pointer',
                 transition: 'all 0.2s',
               }}
             >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Download {successData.file_name || '5.55 Client'}</span>
+              {isDiscordAuthenticated ? (
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+              ) : (
+                <Lock size={20} />
+              )}
+              <span>
+                {isDiscordAuthenticated
+                  ? `Download ${successData.file_name || '5.55 Client'}`
+                  : 'Sign in with Discord to Download'}
+              </span>
             </a>
 
             <div style={{ fontSize: '12px', color: 'var(--text-muted, #94a3b8)', marginTop: '12px' }}>
@@ -561,6 +617,15 @@ export default function Download() {
           </div>
         </div>
       )}
+
+      {/* Discord Gate Modal */}
+      <DiscordGateModal
+        isOpen={showDiscordModal}
+        onClose={() => setShowDiscordModal(false)}
+        itemName={successData?.file_name || '5.55 Client'}
+        returnUrl="/download"
+        onSuccess={() => setShowDiscordModal(false)}
+      />
     </div>
   );
 }

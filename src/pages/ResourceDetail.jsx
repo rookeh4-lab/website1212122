@@ -9,13 +9,18 @@ import {
   ShieldCheck,
   Check,
   Flame,
-  CheckCircle2
+  CheckCircle2,
+  Lock
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { useAuth } from '../context/AuthContext';
+import CommentsSection from '../components/CommentsSection';
+import DiscordGateModal from '../components/DiscordGateModal';
 
 export default function ResourceDetail() {
   const { idOrSlug } = useParams();
   const navigate = useNavigate();
+  const { isDiscordAuthenticated } = useAuth();
 
   const [resource, setResource] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -23,6 +28,7 @@ export default function ResourceDetail() {
   const [hasUpvoted, setHasUpvoted] = useState(false);
   const [downloadCount, setDownloadCount] = useState(102);
   const [downloading, setDownloading] = useState(false);
+  const [showDiscordModal, setShowDiscordModal] = useState(false);
 
   useEffect(() => {
     async function loadResource() {
@@ -76,6 +82,13 @@ export default function ResourceDetail() {
 
   const handleDirectDownload = async () => {
     if (!resource) return;
+
+    // Discord Login Verification Requirement
+    if (!isDiscordAuthenticated) {
+      setShowDiscordModal(true);
+      return;
+    }
+
     setDownloading(true);
     setDownloadCount((prev) => prev + 1);
 
@@ -399,12 +412,84 @@ export default function ResourceDetail() {
         </div>
 
         {/* ------------------------------------------------------------------
-            CARD 3: Downloads Card (Direct File Download - No Shit Links)
+            CARD 3: Downloads Card (Gated by Discord OAuth)
             ------------------------------------------------------------------ */}
         <div className="detail-card-glass">
-          <div style={{ fontSize: '1.05rem', fontWeight: '700', color: '#ffffff', marginBottom: '16px' }}>
-            Downloads
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+            <div style={{ fontSize: '1.05rem', fontWeight: '700', color: '#ffffff' }}>
+              Downloads
+            </div>
+
+            {/* Discord Requirement Status Pill */}
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '4px 10px',
+                borderRadius: '999px',
+                background: isDiscordAuthenticated ? 'rgba(16, 185, 129, 0.12)' : 'rgba(88, 101, 242, 0.12)',
+                border: isDiscordAuthenticated ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(88, 101, 242, 0.35)',
+                color: isDiscordAuthenticated ? '#10b981' : '#c7d2fe',
+                fontSize: '0.74rem',
+                fontWeight: '600',
+              }}
+            >
+              {isDiscordAuthenticated ? (
+                <>
+                  <ShieldCheck size={13} style={{ color: '#10b981' }} />
+                  <span>Discord Verified • Download Unlocked</span>
+                </>
+              ) : (
+                <>
+                  <Lock size={12} style={{ color: '#818cf8' }} />
+                  <span>Discord Sign-in Required to Download</span>
+                </>
+              )}
+            </div>
           </div>
+
+          {/* Not signed in notice */}
+          {!isDiscordAuthenticated && (
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: '10px',
+                background: 'rgba(88, 101, 242, 0.08)',
+                border: '1px solid rgba(88, 101, 242, 0.25)',
+                marginBottom: '14px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.80rem', color: '#cbd5e1' }}>
+                <Lock size={14} style={{ color: '#5865F2', flexShrink: 0 }} />
+                <span>You must connect your Discord account before downloading clients.</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDiscordModal(true)}
+                style={{
+                  background: '#5865F2',
+                  color: '#ffffff',
+                  border: 'none',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  fontSize: '0.76rem',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                }}
+              >
+                <span>Sign In with Discord</span>
+              </button>
+            </div>
+          )}
 
           {/* Direct File Download Box */}
           <div className="direct-download-box">
@@ -448,9 +533,15 @@ export default function ResourceDetail() {
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
-              title="Direct Download"
+              title={isDiscordAuthenticated ? "Direct Download" : "Sign in with Discord to download"}
             >
-              {downloading ? <Check size={18} /> : <Download size={18} />}
+              {downloading ? (
+                <Check size={18} />
+              ) : !isDiscordAuthenticated ? (
+                <Lock size={16} />
+              ) : (
+                <Download size={18} />
+              )}
             </button>
           </div>
         </div>
@@ -483,6 +574,26 @@ export default function ResourceDetail() {
             ))}
           </div>
         )}
+
+        {/* ------------------------------------------------------------------
+            CARD 5: Interactive Community Comments Section (Discord Verified)
+            ------------------------------------------------------------------ */}
+        <CommentsSection
+          resourceId={resource.id || resource.slug}
+          resourceTitle={resource.title}
+        />
+
+        {/* Discord Gate Modal */}
+        <DiscordGateModal
+          isOpen={showDiscordModal}
+          onClose={() => setShowDiscordModal(false)}
+          itemName={resource?.title}
+          returnUrl={`/resource/${idOrSlug}`}
+          onSuccess={() => {
+            setShowDiscordModal(false);
+            handleDirectDownload();
+          }}
+        />
 
         {/* Bottom Credits & Discord Bar */}
         <div

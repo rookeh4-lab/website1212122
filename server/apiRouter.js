@@ -34,12 +34,18 @@ router.use(express.json({
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://ooxshxykdujgxcyezofo.supabase.co';
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9veHNoeHlrZHVqZ3hjeWV6b2ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzODQ2MjksImV4cCI6MjEwOTk2MDYyOX0.sHcd4AHqEiCKsMMMM2L8muhpZ_gwPhQJ1-qhHtcKyvo';
-const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID || '1557993745884905512';
+const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID || '1568298729964970076';
+const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET || 'nUVB-lFFvucsk5lGeg-soIx7QZJCUvtL';
 
 const ALLOWED_OAUTH_ORIGINS = new Set([
   'https://www.555client.xyz',
+  'https://555client.xyz',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
 ]);
 
 const ALLOWED_CALLBACK_PATHS = new Set([
@@ -620,8 +626,8 @@ async function handleDiscordCallback(req, res) {
       redirect_uri: tx.redirectUri,
       code_verifier: tx.codeVerifier,
     });
-    if (process.env.DISCORD_CLIENT_SECRET) {
-      tokenParams.set('client_secret', process.env.DISCORD_CLIENT_SECRET);
+    if (DISCORD_CLIENT_SECRET) {
+      tokenParams.set('client_secret', DISCORD_CLIENT_SECRET);
     }
 
     const tokenRes = await fetch('https://discord.com/api/oauth2/token', {

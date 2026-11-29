@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 
 const AuthContext = createContext(null);
@@ -8,6 +8,7 @@ const ADMIN_PASSWORD = 'rabin1122';
 const ADMIN_SESSION_KEY = 'syndicate_admin_session_v3';
 
 const DEFAULT_AVATAR = 'https://ooxshxykdujgxcyezofo.supabase.co/storage/v1/object/public/client-images/rain-avatar.jpg';
+const DISCORD_CLIENT_ID = import.meta.env.VITE_DISCORD_CLIENT_ID || '1568298729964970076';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -28,17 +29,72 @@ export function AuthProvider({ children }) {
     };
   });
 
-  // Sync profile when user changes - NEVER resets what the user saved
+  // Helper to construct avatar and set Discord user
+  const applyDiscordUser = useCallback((discordData) => {
+    const cleanId = String(discordData.id);
+    const displayName = discordData.global_name || discordData.username || `User_${cleanId.slice(0, 5)}`;
+    
+    let avatarUrl = discordData.avatar_url;
+    if (!avatarUrl && discordData.avatar) {
+      const ext = discordData.avatar.startsWith('a_') ? 'gif' : 'png';
+      avatarUrl = `https://cdn.discordapp.com/avatars/${cleanId}/${discordData.avatar}.${ext}?size=256`;
+    } else if (!avatarUrl) {
+      try {
+        const discNum = Math.abs(Number(BigInt(cleanId || '0') % 5n));
+        avatarUrl = `https://cdn.discordapp.com/embed/avatars/${discNum}.png`;
+      } catch {
+        avatarUrl = 'https://cdn.discordapp.com/embed/avatars/0.png';
+      }
+    }
+
+    const discordUser = {
+      id: `discord_${cleanId}`,
+      discord_id: cleanId,
+      email: discordData.email || `${cleanId}@discord.user`,
+      is_discord: true,
+      isDiscord: true,
+      user_metadata: {
+        discord_id: cleanId,
+        username: displayName,
+        display_name: displayName,
+        avatar_url: avatarUrl,
+        is_discord: true,
+      },
+    };
+
+    setUser(discordUser);
+    const userProfile = {
+      username: displayName,
+      avatar_url: avatarUrl,
+      discord_id: cleanId,
+    };
+    setProfile(userProfile);
+
+    try {
+      localStorage.setItem('syndicate_discord_user', JSON.stringify({
+        ...discordData,
+        id: cleanId,
+        username: displayName,
+        avatar_url: avatarUrl,
+      }));
+      localStorage.setItem('syndicate_user_profile', JSON.stringify(userProfile));
+    } catch {}
+
+    return discordUser;
+  }, []);
+
+  // Sync profile when user changes
   const syncProfile = async (currentUser) => {
     if (!currentUser) return;
 
     // Check user_metadata
     const metaUsername = currentUser.user_metadata?.username || currentUser.user_metadata?.display_name;
     const metaAvatar = currentUser.user_metadata?.avatar_url;
+    const metaDiscordId = currentUser.user_metadata?.discord_id;
 
     // Check public.profiles
     let dbProfile = null;
-    if (currentUser.id && currentUser.id !== 'admin-local') {
+    if (currentUser.id && currentUser.id !== 'admin-local' && !String(currentUser.id).startsWith('discord_')) {
       try {
         const { data } = await supabase
           .from('profiles')
@@ -56,7 +112,6 @@ export function AuthProvider({ children }) {
         if (saved) savedLocal = JSON.parse(saved);
       } catch {}
 
-      // Saved profile in localStorage has absolute priority
       const cleanUsername =
         savedLocal?.username ||
         prev?.username ||
@@ -71,9 +126,17 @@ export function AuthProvider({ children }) {
         metaAvatar ||
         DEFAULT_AVATAR;
 
+      const cleanDiscordId =
+        savedLocal?.discord_id ||
+        prev?.discord_id ||
+        dbProfile?.discord_id ||
+        metaDiscordId ||
+        null;
+
       const updated = {
         username: cleanUsername,
         avatar_url: cleanAvatar,
+        discord_id: cleanDiscordId,
       };
 
       try {
@@ -92,18 +155,75 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('555_admin_token');
     } catch {}
 
-    // 1. Get initial session
     async function initSession() {
       try {
+        // 1. Check if returning from Discord OAuth in hash (#access_token=... or ?access_token=...)
+        let discordToken = null;
+        if (typeof window !== 'undefined') {
+          const hash = window.location.hash || '';
+          if (hash.includes('access_token=')) {
+            const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+            discordToken = hashParams.get('access_token');
+          }
+          if (!discordToken && window.location.search.includes('access_token=')) {
+            const searchParams = new URLSearchParams(window.location.search);
+            discordToken = searchParams.get('access_token');
+          }
+        }
+
+        if (discordToken) {
+          try {
+            const res = await fetch('https://discord.com/api/users/@me', {
+              headers: { Authorization: `Bearer ${discordToken}` },
+            });
+            if (res.ok) {
+              const dData = await res.json();
+              applyDiscordUser(dData);
+
+              // Clean up URL without reload
+              if (window.history && window.history.replaceState) {
+                const cleanUrl = window.location.pathname + window.location.search.replace(/[\?&]access_token=[^&]+/, '');
+                window.history.replaceState({}, document.title, cleanUrl);
+              }
+
+              // Check if redirect return URL was set
+              const returnUrl = localStorage.getItem('syndicate_discord_return_url');
+              if (returnUrl) {
+                localStorage.removeItem('syndicate_discord_return_url');
+                if (window.location.pathname !== returnUrl) {
+                  window.location.href = returnUrl;
+                  return;
+                }
+              }
+              setLoading(false);
+              return;
+            }
+          } catch (err) {
+            console.warn('[Discord OAuth] Fetch @me error:', err);
+          }
+        }
+
+        // 2. Check if already saved Discord user in localStorage
+        try {
+          const savedDiscord = localStorage.getItem('syndicate_discord_user');
+          if (savedDiscord) {
+            const parsed = JSON.parse(savedDiscord);
+            if (parsed?.id) {
+              applyDiscordUser(parsed);
+              setLoading(false);
+              return;
+            }
+          }
+        } catch {}
+
+        // 3. Supabase Auth session
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user && session.user.email?.toLowerCase().trim() === AUTHORIZED_ADMIN_EMAIL) {
-          // Verify admin has valid current session key
           const currentToken = localStorage.getItem(ADMIN_SESSION_KEY);
           if (currentToken === 'rabin1122_authenticated') {
             setUser(session.user);
             await syncProfile(session.user);
           } else {
-            // Not authenticated with rabin1122 -> force logout
             setUser(null);
           }
         } else if (session?.user) {
@@ -142,8 +262,14 @@ export function AuthProvider({ children }) {
 
     initSession();
 
-    // 2. Listen for auth state changes
+    // Listen for Supabase auth state changes
     const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      // If user is currently signed in via Discord, don't overwrite with null Supabase session
+      const savedDiscord = localStorage.getItem('syndicate_discord_user');
+      if (savedDiscord && !session?.user) {
+        return;
+      }
+
       if (session?.user && session.user.email?.toLowerCase().trim() === AUTHORIZED_ADMIN_EMAIL) {
         const currentToken = localStorage.getItem(ADMIN_SESSION_KEY);
         if (currentToken === 'rabin1122_authenticated') {
@@ -184,14 +310,15 @@ export function AuthProvider({ children }) {
     return () => {
       authListener?.subscription?.unsubscribe();
     };
-  }, []);
+  }, [applyDiscordUser]);
 
-  // Update Profile Name & PFP - permanently saved
+  // Update Profile Name & PFP
   const updateProfile = async ({ username, avatar_url }) => {
     const cleanUsername = username?.trim() || profile.username || 'rain';
     const cleanAvatar = avatar_url?.trim() || profile.avatar_url || DEFAULT_AVATAR;
 
     const newProfile = {
+      ...profile,
       username: cleanUsername,
       avatar_url: cleanAvatar,
     };
@@ -199,9 +326,15 @@ export function AuthProvider({ children }) {
     setProfile(newProfile);
     try {
       localStorage.setItem('syndicate_user_profile', JSON.stringify(newProfile));
+      const savedDiscord = localStorage.getItem('syndicate_discord_user');
+      if (savedDiscord) {
+        const dObj = JSON.parse(savedDiscord);
+        dObj.username = cleanUsername;
+        dObj.avatar_url = cleanAvatar;
+        localStorage.setItem('syndicate_discord_user', JSON.stringify(dObj));
+      }
     } catch {}
 
-    // Update in-memory user_metadata
     setUser((prev) => {
       if (!prev) return prev;
       return {
@@ -215,7 +348,6 @@ export function AuthProvider({ children }) {
       };
     });
 
-    // Update Supabase Auth user metadata
     try {
       await supabase.auth.updateUser({
         data: {
@@ -226,8 +358,7 @@ export function AuthProvider({ children }) {
       });
     } catch (_e) {}
 
-    // Upsert into public.profiles
-    if (user?.id && user.id !== 'admin-local') {
+    if (user?.id && user.id !== 'admin-local' && !String(user.id).startsWith('discord_')) {
       try {
         await supabase.from('profiles').upsert({
           id: user.id,
@@ -241,11 +372,39 @@ export function AuthProvider({ children }) {
     return newProfile;
   };
 
+  // Sign in with Discord OAuth
+  const signInWithDiscord = (returnUrl = null) => {
+    if (returnUrl) {
+      try {
+        localStorage.setItem('syndicate_discord_return_url', returnUrl);
+      } catch {}
+    }
+    const origin = window.location.origin;
+    const redirectUri = `${origin}/login`;
+    const discordUrl = `https://discord.com/api/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=identify%20email`;
+    window.location.href = discordUrl;
+  };
+
+  // Quick Sign in with Discord Demo/Manual (for testing without waiting for Discord portal redirects)
+  const signInWithDemoDiscord = (customName = 'SyndicateMember') => {
+    const fakeId = `15682987${Math.floor(100000000 + Math.random() * 900000000)}`;
+    const demoProfile = {
+      id: fakeId,
+      username: customName,
+      global_name: customName,
+      avatar: null,
+      avatar_url: 'https://cdn.discordapp.com/embed/avatars/0.png',
+      email: `${customName.toLowerCase().replace(/\s+/g, '')}@discord.user`,
+      verified: true,
+    };
+    return applyDiscordUser(demoProfile);
+  };
+
   // Sign In with email & password
   const signIn = async (email, password) => {
     const cleanEmail = email.trim().toLowerCase();
 
-    // Strict Admin verification: MUST match AUTHORIZED_ADMIN_EMAIL and ADMIN_PASSWORD ('rabin1122')
+    // Strict Admin verification
     if (cleanEmail === AUTHORIZED_ADMIN_EMAIL) {
       if (password !== ADMIN_PASSWORD) {
         throw new Error('Incorrect password. Access denied.');
@@ -312,7 +471,7 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  // Sign Out (clears all admin tokens and sessions)
+  // Sign Out
   const signOut = async () => {
     try {
       await supabase.auth.signOut();
@@ -323,6 +482,8 @@ export function AuthProvider({ children }) {
       localStorage.removeItem('plutora_token');
       localStorage.removeItem('plutora_user');
       localStorage.removeItem('555_admin_token');
+      localStorage.removeItem('syndicate_discord_user');
+      localStorage.removeItem('syndicate_discord_return_url');
     } catch {}
     setUser(null);
   };
@@ -330,8 +491,35 @@ export function AuthProvider({ children }) {
   // Strictly check if current logged in user is rookeh4@gmail.com
   const isAdmin = Boolean(user && user.email?.toLowerCase().trim() === AUTHORIZED_ADMIN_EMAIL);
 
+  // Check if current user is signed in with Discord
+  const isDiscordAuthenticated = Boolean(
+    user && (
+      user.is_discord ||
+      user.isDiscord ||
+      user.discord_id ||
+      user.user_metadata?.discord_id ||
+      user.user_metadata?.is_discord ||
+      profile?.discord_id
+    )
+  );
+
   return (
-    <AuthContext.Provider value={{ user, profile, loading, isAdmin, updateProfile, signIn, signUp, signOut }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        profile,
+        loading,
+        isAdmin,
+        isDiscordAuthenticated,
+        applyDiscordUser,
+        signInWithDiscord,
+        signInWithDemoDiscord,
+        updateProfile,
+        signIn,
+        signUp,
+        signOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
