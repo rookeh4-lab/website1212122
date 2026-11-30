@@ -6,6 +6,10 @@ import {
   Package,
   Download,
   Users,
+  LayoutGrid,
+  Boxes,
+  Code2,
+  Wrench,
   ShieldAlert,
   MessageSquare,
   ShieldCheck,
@@ -44,7 +48,7 @@ const FALLBACK_RESOURCES = [
     download_url: "https://github.com/rookeh4-lab/website1212122/releases/download/v1.0.0/vnt2.jar",
     downloads_count: 201,
     likes_count: 6,
-    description: "Why? rockstar paste 🙄 How To Use Download the client.jar and fabric loader 0.20.1+ Extract it into .minecraft/mods folder Launch Click Rshift to...",
+    description: "Rockstar paste. How to use: download the client.jar and Fabric loader 0.20.1+, extract it into .minecraft/mods, launch, and press Right Shift.",
     credits: "• @rosetkaqqe\n• @movefix\n• @tru3club",
     is_clean: true,
     is_featured: true,
@@ -189,12 +193,12 @@ export default function Home() {
   });
   const [loading, setLoading] = useState(false);
 
-  // Category list - Strictly Clients, Source Codes, Tools (Christmas Holiday Edition)
+  // Category list - Strictly Clients, Source Codes, Tools
   const categories = [
-    { name: 'All', id: 'All', icon: '❄️' },
-    { name: 'Clients', id: 'Clients', icon: '🎄' },
-    { name: 'Source Codes', id: 'Source Codes', icon: '🎁' },
-    { name: 'Tools', id: 'Tools', icon: '🔔' },
+    { name: 'All', id: 'All', icon: LayoutGrid },
+    { name: 'Clients', id: 'Clients', icon: Boxes },
+    { name: 'Source Codes', id: 'Source Codes', icon: Code2 },
+    { name: 'Tools', id: 'Tools', icon: Wrench },
   ];
 
   // Fetch all resources with resilient fallback and real-time updates
@@ -400,13 +404,14 @@ export default function Home() {
   const { user, profile, isAdmin, isDiscordAuthenticated, signOut } = useAuth();
 
   return (
-    <div style={{ minHeight: '100vh', paddingBottom: '80px' }}>
-      <div style={{ maxWidth: '1180px', margin: '0 auto', padding: '24px 20px 0 20px' }}>
+    <div className="home-page" style={{ minHeight: '100vh', paddingBottom: '80px' }}>
+      <div className="home-content" style={{ maxWidth: '1180px', margin: '0 auto', padding: 'clamp(34px, 5vw, 64px) 20px 0' }}>
         
         {/* ------------------------------------------------------------------
             1. Ultra-Clean Modern Header with User's Uploaded Logo
             ------------------------------------------------------------------ */}
         <header
+          className="home-header"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -587,16 +592,15 @@ export default function Home() {
               >
                 <DiscordIcon size={14} color="#ffffff" />
                 <span>Sign In</span>
-                <span className="bell-animated" style={{ fontSize: '13px' }}>🔔</span>
               </Link>
             )}
           </div>
         </header>
 
         {/* ------------------------------------------------------------------
-            2. Hero Branding Section (Christmas Holiday Theme)
+            2. Hero Branding Section
             ------------------------------------------------------------------ */}
-        <div style={{ marginBottom: '32px' }}>
+        <div className="home-hero" style={{ marginBottom: '32px' }}>
           <div
             style={{
               display: 'flex',
@@ -608,10 +612,8 @@ export default function Home() {
           >
             <div style={{ flex: 1, minWidth: '280px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
-                <span className="badge-christmas">
-                  <span className="bell-animated">🔔</span>
-                  <span>MERRY CHRISTMAS 2026</span>
-                  <span className="tree-animated">🎄</span>
+                <span className="archive-badge">
+                  <span>CURATED CLIENT ARCHIVE</span>
                 </span>
 
                 <span
@@ -634,7 +636,7 @@ export default function Home() {
                 </span>
               </div>
 
-              {/* Title with Snowy Bell & Christmas Tree */}
+              {/* Strong, compact title */}
               <h1
                 style={{
                   fontSize: '2.5rem',
@@ -650,8 +652,6 @@ export default function Home() {
                 }}
               >
                 <span>Client Syndicate</span>
-                <span className="tree-animated" style={{ fontSize: '2.1rem' }}>🎄</span>
-                <span style={{ fontSize: '1.6rem', color: '#ef4444' }}>❄️</span>
               </h1>
 
               <p
@@ -663,18 +663,17 @@ export default function Home() {
                   lineHeight: '1.55',
                 }}
               >
-                Celebrate Christmas with verified Minecraft clients, source codes &amp; developer tools. Snowy bells, instant direct downloads &amp; holiday releases. 🎅🔔✨
+                Verified Minecraft clients, source code, and developer tools. Browse a focused archive with clear metadata and direct downloads.
               </p>
 
-              {/* Main Holiday Buttons on Home Page */}
+                {/* Main actions */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '22px' }}>
                 <a
                   href="#resources-grid"
                   className="btn-christmas-red"
                   style={{ padding: '10px 22px', fontSize: '0.88rem' }}
                 >
-                  <span className="tree-animated">🎄</span>
-                  <span>Explore Holiday Releases</span>
+                  <span>Explore Releases</span>
                 </a>
                 <a
                   href="https://discord.gg/AxB7PuYmM"
@@ -683,8 +682,7 @@ export default function Home() {
                   className="btn-christmas-green"
                   style={{ padding: '10px 22px', fontSize: '0.88rem' }}
                 >
-                  <span className="bell-animated">🔔</span>
-                  <span>Holiday Discord Community</span>
+                  <span>Join Discord Community</span>
                 </a>
               </div>
 
@@ -743,7 +741,7 @@ export default function Home() {
                   gap: '6px',
                 }}
               >
-                <span>{cat.icon}</span>
+                <cat.icon size={14} strokeWidth={2} />
                 <span>{cat.name}</span>
               </button>
             );
@@ -860,3 +858,4 @@ export default function Home() {
     </div>
   );
 }
+
