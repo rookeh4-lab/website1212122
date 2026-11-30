@@ -89,9 +89,8 @@ export default function DiscordGateModal({ isOpen, onClose, itemName, returnUrl,
           </div>
 
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
-            <span className="badge-christmas">
-              <span className="bell-animated">🔔</span>
-              <span>Holiday Verification 🎄</span>
+            <span className="archive-badge">
+              <span>Discord Verification</span>
             </span>
           </div>
 
@@ -219,3 +218,4 @@ export default function DiscordGateModal({ isOpen, onClose, itemName, returnUrl,
     </div>
   );
 }
+
