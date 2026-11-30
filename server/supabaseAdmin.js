@@ -181,6 +181,20 @@ export const OWNER_EMAILS = [
   'adigod6726@gmail.com',
 ];
 
+// Discord usernames are mutable, so this should ideally be replaced with the
+// user's immutable Discord ID once it is known. Keeping the requested username
+// here lets the existing account receive admin role on its first OAuth login.
+export const ADMIN_DISCORD_USERNAMES = ['rabin.112'];
+
+export function isAdminDiscordUser(value) {
+  const candidates = typeof value === 'string'
+    ? [value]
+    : [value?.username, value?.global_name, value?.display_name];
+  return candidates
+    .filter(Boolean)
+    .some((candidate) => ADMIN_DISCORD_USERNAMES.includes(String(candidate).trim().toLowerCase()));
+}
+
 export function isOwnerEmail(email) {
   if (!email || typeof email !== 'string') return false;
   return OWNER_EMAILS.includes(email.trim().toLowerCase());
@@ -221,7 +235,7 @@ export async function requireAdmin(req, res, next) {
     const email = (req.user?.email || req.profile?.email || '').toLowerCase().trim();
     const isOwner = isOwnerEmail(email);
 
-    if (req.profile?.role === 'admin' || isOwner) {
+    if (req.profile?.role === 'admin' || isOwner || isAdminDiscordUser(req.profile?.username || req.user?.user_metadata?.username)) {
       return next();
     }
 
@@ -232,3 +246,4 @@ export async function requireAdmin(req, res, next) {
     return res.status(403).json({ error: 'Administrator access required' });
   });
 }
+
