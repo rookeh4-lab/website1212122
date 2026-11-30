@@ -7,6 +7,7 @@ import Home from './pages/Home';
 import Browse from './pages/Browse';
 import ResourceDetail from './pages/ResourceDetail';
 import AdminPage from './pages/Admin';
+import DashboardPage from './pages/Dashboard';
 import LoginPage from './pages/Login';
 import { AuthProvider } from './context/AuthContext';
 
@@ -45,6 +46,7 @@ function AppShell() {
           <Route path="/resources" element={<Browse defaultCategory="All" />} />
           <Route path="/resource/:idOrSlug" element={<ResourceDetail />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/upload" element={<Navigate to="/admin" replace />} />
           <Route path="/admin" element={<AdminPage />} />
           {/* Catch-all redirect to Home */}
@@ -65,3 +67,4 @@ export default function App() {
     </AuthProvider>
   );
 }
+
