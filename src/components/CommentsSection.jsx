@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ChevronUp,
   ChevronDown,
-  Smile,
   CornerDownRight,
   Trash2,
   Lock,
@@ -26,15 +25,12 @@ function formatCommentTime(dateString) {
   return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
-const COMMON_EMOJIS = ['😊', '🔥', '💀', '👍', '👎', '❤️', '⚡', '😎', '😂', '🙄', '✨', '🎄', '❄️', '🔔'];
-
 export default function CommentsSection({ resourceId, resourceTitle }) {
   const { user, profile, isDiscordAuthenticated, signInWithDiscord, isAdmin } = useAuth();
 
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [commentText, setCommentText] = useState('');
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [replyingToId, setReplyingToId] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -129,17 +125,6 @@ export default function CommentsSection({ resourceId, resourceTitle }) {
       active = false;
     };
   }, [resourceId, storageKey]);
-
-  // Insert emoji
-  const handleInsertEmoji = (emoji, isReply = false) => {
-    if (isReply) {
-      setReplyText((prev) => prev + emoji);
-    } else {
-      setCommentText((prev) => prev + emoji);
-      if (textareaRef.current) textareaRef.current.focus();
-    }
-    setShowEmojiPicker(false);
-  };
 
   // Post top-level comment
   const handlePostComment = async (e) => {
@@ -372,67 +357,6 @@ export default function CommentsSection({ resourceId, resourceTitle }) {
             }}
           />
 
-          {/* Emoji Smiley Button at bottom-right of textarea */}
-          <button
-            type="button"
-            onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-            style={{
-              position: 'absolute',
-              right: '12px',
-              bottom: '12px',
-              background: 'none',
-              border: 'none',
-              color: '#64748b',
-              cursor: 'pointer',
-              padding: '4px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '6px',
-              transition: 'color 0.15s ease',
-            }}
-            title="Add Emoji"
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#cbd5e1')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#64748b')}
-          >
-            <Smile size={18} />
-          </button>
-
-          {/* Quick Emoji Dropdown */}
-          {showEmojiPicker && (
-            <div
-              style={{
-                position: 'absolute',
-                right: '10px',
-                bottom: '44px',
-                background: '#0a0f1d',
-                border: '1px solid #1e293d',
-                borderRadius: '8px',
-                padding: '6px 8px',
-                display: 'flex',
-                gap: '6px',
-                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.6)',
-                zIndex: 10,
-              }}
-            >
-              {COMMON_EMOJIS.map((em) => (
-                <button
-                  key={em}
-                  type="button"
-                  onClick={() => handleInsertEmoji(em)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    fontSize: '16px',
-                    cursor: 'pointer',
-                    padding: '2px',
-                  }}
-                >
-                  {em}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Post comment button row */}
@@ -503,7 +427,7 @@ export default function CommentsSection({ resourceId, resourceTitle }) {
               border: '1px dashed #1e293d',
             }}
           >
-            <div style={{ fontSize: '1.4rem', marginBottom: '6px' }}>💬</div>
+            <div style={{ width: '34px', height: '2px', background: '#334155', margin: '0 auto 14px' }} />
             <div style={{ fontWeight: '600', color: '#cbd5e1', marginBottom: '2px' }}>
               No comments yet
             </div>
@@ -978,3 +902,4 @@ export default function CommentsSection({ resourceId, resourceTitle }) {
     </div>
   );
 }
+
