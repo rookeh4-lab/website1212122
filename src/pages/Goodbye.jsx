@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 
 export default function Goodbye() {
   useEffect(() => {
-    document.title = 'Good Bye 👋 — 5.55 Client';
+    document.title = 'Good Bye — 5.55 Client';
   }, []);
 
   return (
@@ -104,7 +104,7 @@ export default function Goodbye() {
             userSelect: 'none',
           }}
         >
-          Good Bye 👋
+          Good Bye
         </h1>
 
         {/* Subtle decorative divider */}
@@ -145,7 +145,7 @@ export default function Goodbye() {
           </p>
 
           <p style={{ margin: '8px 0 0', color: '#e2e8f0', fontWeight: 500 }}>
-            Please prioritize your health, stay safe, and take care of yourselves and your loved ones. ❤️
+            Please prioritize your health, stay safe, and take care of yourselves and your loved ones.
           </p>
         </div>
 
@@ -180,3 +180,4 @@ export default function Goodbye() {
     </div>
   );
 }
+
