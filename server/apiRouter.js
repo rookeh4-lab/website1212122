@@ -568,6 +568,10 @@ router.get('/auth/discord/start', rateLimitAuth, (req, res) => {
   const codeVerifier = crypto.randomBytes(48).toString('base64url');
   const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
   const redirectUri = `${origin}/login`;
+  const requestedReturn = typeof req.query?.return === 'string' ? req.query.return.trim() : '';
+  const returnPath = requestedReturn.startsWith('/') && !requestedReturn.startsWith('//') && !/[\r\n]/.test(requestedReturn)
+    ? requestedReturn.slice(0, 300)
+    : '/dashboard';
 
   if (!isValidCallbackUri(redirectUri)) {
     return res.status(400).json({ success: false, error: 'Invalid callback URI.' });
@@ -578,6 +582,7 @@ router.get('/auth/discord/start', rateLimitAuth, (req, res) => {
       state,
       codeVerifier,
       redirectUri,
+      returnPath,
       exp: Date.now() + 10 * 60 * 1000,
     });
 
@@ -788,7 +793,7 @@ async function handleDiscordCallback(req, res) {
     setSessionCookieSafe(req, res, sessionData.access_token);
 
     if (isGet) {
-      return res.redirect(302, '/dashboard');
+      return res.redirect(302, tx.returnPath || '/dashboard');
     }
 
     return res.json({
