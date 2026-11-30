@@ -176,7 +176,7 @@ export function AuthProvider({ children }) {
             });
             if (verifyRes.ok) {
               const verifyData = await verifyRes.json();
-              if (verifyData?.user && (verifyData.profile?.role === 'admin' || verifyData.user.email === AUTHORIZED_ADMIN_EMAIL)) {
+              if (verifyData?.user && (verifyData.user.role === 'admin' || verifyData.user.email === AUTHORIZED_ADMIN_EMAIL)) {
                 const adminUser = {
                   ...verifyData.user,
                   role: 'admin',
@@ -362,7 +362,9 @@ export function AuthProvider({ children }) {
       } catch {}
     }
     const origin = window.location.origin;
-    window.location.href = `/api/auth/discord/start?origin=${encodeURIComponent(origin)}`;
+    const params = new URLSearchParams({ origin });
+    if (returnUrl) params.set('return', returnUrl);
+    window.location.href = `/api/auth/discord/start?${params.toString()}`;
   };
 
   // Quick Sign in with Discord Demo/Manual (for testing)
