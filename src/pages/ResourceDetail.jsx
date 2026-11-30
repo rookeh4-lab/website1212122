@@ -6,30 +6,23 @@ import {
   ChevronUp,
   ChevronDown,
   FileCode,
-  ShieldCheck,
   Check,
   Flame,
   CheckCircle2,
-  Lock,
   ExternalLink
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
-import { useAuth } from '../context/AuthContext';
 import CommentsSection from '../components/CommentsSection';
-import DiscordGateModal from '../components/DiscordGateModal';
 
 export default function ResourceDetail() {
   const { idOrSlug } = useParams();
   const navigate = useNavigate();
-  const { isDiscordAuthenticated } = useAuth();
-
   const [resource, setResource] = useState(null);
   const [loading, setLoading] = useState(true);
   const [upvotes, setUpvotes] = useState(4);
   const [hasUpvoted, setHasUpvoted] = useState(false);
   const [downloadCount, setDownloadCount] = useState(102);
   const [downloading, setDownloading] = useState(false);
-  const [showDiscordModal, setShowDiscordModal] = useState(false);
 
   useEffect(() => {
     async function loadResource() {
@@ -83,12 +76,6 @@ export default function ResourceDetail() {
 
   const handleDirectDownload = async () => {
     if (!resource) return;
-
-    // Discord Login Verification Requirement
-    if (!isDiscordAuthenticated) {
-      setShowDiscordModal(true);
-      return;
-    }
 
     setDownloading(true);
     setDownloadCount((prev) => prev + 1);
@@ -237,7 +224,7 @@ export default function ResourceDetail() {
         </div>
 
         {/* ------------------------------------------------------------------
-            CARD 1: Title Header Card (Christmas Winter Edition)
+            CARD 1: Title Header Card
             ------------------------------------------------------------------ */}
         <div className="detail-card-glass card-holiday-frost">
           {/* Category Top Breadcrumb */}
@@ -245,9 +232,8 @@ export default function ResourceDetail() {
             <div style={{ fontSize: '0.82rem', fontWeight: '600', color: '#818cf8' }}>
               {categoryName}
             </div>
-            <div className="badge-christmas">
-              <span className="bell-animated">🔔</span>
-              <span>Winter Release ❄️</span>
+            <div className="archive-badge">
+              <span>Verified Release</span>
             </div>
           </div>
 
@@ -423,85 +409,14 @@ export default function ResourceDetail() {
         </div>
 
         {/* ------------------------------------------------------------------
-            CARD 3: Downloads Card (Gated by Discord OAuth - Christmas Edition)
+            CARD 3: Downloads Card
             ------------------------------------------------------------------ */}
         <div className="detail-card-glass card-holiday-frost">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
             <div style={{ fontSize: '1.05rem', fontWeight: '700', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span>Downloads</span>
-              <span className="bell-animated" style={{ fontSize: '14px' }}>🔔</span>
-            </div>
-
-            {/* Discord Requirement Status Pill */}
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '4px 10px',
-                borderRadius: '999px',
-                background: isDiscordAuthenticated ? 'rgba(16, 185, 129, 0.12)' : 'rgba(88, 101, 242, 0.12)',
-                border: isDiscordAuthenticated ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(88, 101, 242, 0.35)',
-                color: isDiscordAuthenticated ? '#10b981' : '#c7d2fe',
-                fontSize: '0.74rem',
-                fontWeight: '600',
-              }}
-            >
-              {isDiscordAuthenticated ? (
-                <>
-                  <ShieldCheck size={13} style={{ color: '#10b981' }} />
-                  <span>Discord Verified • Download Unlocked</span>
-                </>
-              ) : (
-                <>
-                  <Lock size={12} style={{ color: '#818cf8' }} />
-                  <span>Discord Sign-in Required to Download</span>
-                </>
-              )}
             </div>
           </div>
-
-          {/* Not signed in notice */}
-          {!isDiscordAuthenticated && (
-            <div
-              style={{
-                padding: '12px 14px',
-                borderRadius: '10px',
-                background: 'rgba(88, 101, 242, 0.08)',
-                border: '1px solid rgba(88, 101, 242, 0.25)',
-                marginBottom: '14px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.80rem', color: '#cbd5e1' }}>
-                <Lock size={14} style={{ color: '#5865F2', flexShrink: 0 }} />
-                <span>You must connect your Discord account before downloading clients.</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDiscordModal(true)}
-                style={{
-                  background: '#5865F2',
-                  color: '#ffffff',
-                  border: 'none',
-                  padding: '6px 12px',
-                  borderRadius: '6px',
-                  fontSize: '0.76rem',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                }}
-              >
-                <span>Sign In with Discord</span>
-              </button>
-            </div>
-          )}
 
           {/* Direct File Download Box */}
           <div className="direct-download-box">
@@ -545,18 +460,10 @@ export default function ResourceDetail() {
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
-              title={
-                !isDiscordAuthenticated
-                  ? 'Sign in with Discord to download'
-                  : isExternalPage
-                  ? 'Open Download Link'
-                  : 'Direct Download'
-              }
+              title={isExternalPage ? 'Open Download Link' : 'Direct Download'}
             >
               {downloading ? (
                 <Check size={18} />
-              ) : !isDiscordAuthenticated ? (
-                <Lock size={16} />
               ) : isExternalPage ? (
                 <ExternalLink size={16} />
               ) : (
@@ -603,18 +510,6 @@ export default function ResourceDetail() {
           resourceTitle={resource.title}
         />
 
-        {/* Discord Gate Modal */}
-        <DiscordGateModal
-          isOpen={showDiscordModal}
-          onClose={() => setShowDiscordModal(false)}
-          itemName={resource?.title}
-          returnUrl={`/resource/${idOrSlug}`}
-          onSuccess={() => {
-            setShowDiscordModal(false);
-            handleDirectDownload();
-          }}
-        />
-
         {/* Bottom Credits & Discord Bar */}
         <div
           style={{
@@ -628,7 +523,7 @@ export default function ResourceDetail() {
           }}
         >
           <div>
-            Client Syndicate • Site made with 💜 for Minecraft
+            Client Syndicate • Minecraft resources, cleanly presented
           </div>
           <a
             href="https://discord.gg/AxB7PuYmM"
@@ -643,3 +538,4 @@ export default function ResourceDetail() {
     </div>
   );
 }
+
