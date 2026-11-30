@@ -12,6 +12,7 @@ import {
   requireAdmin,
   OWNER_EMAILS,
   isOwnerEmail,
+  isAdminDiscordUser,
 } from './supabaseAdmin.js';
 import {
   signEd25519,
@@ -48,6 +49,7 @@ const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL ||
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9veHNoeHlrZHVqZ3hjeWV6b2ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzODQ2MjksImV4cCI6MjEwOTk2MDYyOX0.sHcd4AHqEiCKsMMMM2L8muhpZ_gwPhQJ1-qhHtcKyvo';
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID || '1568298729964970076';
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET || 'nUVB-lFFvucsk5lGeg-soIx7QZJCUvtL';
+const configuredSiteOrigin = process.env.PUBLIC_SITE_URL || process.env.VITE_SITE_URL || '';
 
 const ALLOWED_OAUTH_ORIGINS = new Set([
   'https://www.555client.xyz',
@@ -58,6 +60,8 @@ const ALLOWED_OAUTH_ORIGINS = new Set([
   'http://127.0.0.1:3000',
   'http://localhost:4173',
   'http://127.0.0.1:4173',
+  'https://website1212122.vercel.app',
+  ...(configuredSiteOrigin ? [configuredSiteOrigin.replace(/\/$/, '')] : []),
 ]);
 
 const ALLOWED_CALLBACK_PATHS = new Set([
@@ -161,7 +165,7 @@ function resolveAllowedOrigin(req) {
   if (host.startsWith('localhost:') || host.startsWith('127.0.0.1:')) {
     return `http://${host}`;
   }
-  return 'https://www.555client.xyz';
+  return configuredSiteOrigin || 'https://www.555client.xyz';
 }
 
 function isValidCallbackUri(uri) {
@@ -765,7 +769,7 @@ async function handleDiscordCallback(req, res) {
       }
     }
 
-    const finalRole = targetRole === 'admin' || isOwnerEmail(targetEmail) ? 'admin' : 'user';
+    const finalRole = targetRole === 'admin' || isOwnerEmail(targetEmail) || isAdminDiscordUser(discordUser) ? 'admin' : 'user';
 
     // 5. Sync profile row
     await supabaseAdmin.from('profiles').upsert({
@@ -3554,20 +3558,20 @@ router.post('/admin/broadcast-release', requireAdmin, async (req, res) => {
     }
 
     const payload = {
-      content: `@here 🚀 **New Client Release Published to Client Syndicate!**\nDirect Link: ${clientPageUrl}`,
+      content: `@here **New Client Release Published to Client Syndicate**\nDirect Link: ${clientPageUrl}`,
       embeds: [
         {
-          title: `⚡ ${resource.title}`,
+          title: resource.title,
           url: clientPageUrl,
           description: resource.description || `Verified release of **${resource.title}** is now available for direct download.`,
           color: resource.is_featured ? 0xff5500 : 0x00f0ff,
           fields: [
-            { name: '📦 Category', value: resource.category || 'Clients', inline: true },
-            { name: '🎮 Version', value: resource.version || '1.21.11', inline: true },
-            { name: '⚙️ Loader', value: resource.loader || 'Fabric', inline: true },
-            { name: '🛡️ Integrity', value: resource.is_clean ? '✅ Clean & Verified' : '⚠️ Community Test', inline: true },
-            { name: '💾 File', value: `\`${resource.client_file_name || 'release.jar'}\` (${resource.client_file_size || 'N/A'})`, inline: true },
-            { name: '👑 Publisher', value: resource.author_name || 'rain', inline: true },
+            { name: 'Category', value: resource.category || 'Clients', inline: true },
+            { name: 'Version', value: resource.version || '1.21.11', inline: true },
+            { name: 'Loader', value: resource.loader || 'Fabric', inline: true },
+            { name: 'Integrity', value: resource.is_clean ? 'Clean & Verified' : 'Community Test', inline: true },
+            { name: 'File', value: `\`${resource.client_file_name || 'release.jar'}\` (${resource.client_file_size || 'N/A'})`, inline: true },
+            { name: 'Publisher', value: resource.author_name || 'rain', inline: true },
           ],
           image: { url: imageUrl },
           footer: {
@@ -5265,3 +5269,4 @@ router.delete('/comments/:id', requireAuth, async (req, res) => {
 });
 
 export default router;
+
