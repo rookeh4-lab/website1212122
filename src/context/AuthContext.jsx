@@ -6,6 +6,13 @@ const AuthContext = createContext(null);
 const AUTHORIZED_ADMIN_EMAIL = 'rookeh4@gmail.com';
 const ADMIN_TOKEN_STORAGE_KEY = 'syndicate_admin_token';
 const DEFAULT_AVATAR = 'https://ooxshxykdujgxcyezofo.supabase.co/storage/v1/object/public/client-images/rain-avatar.jpg';
+const ADMIN_DISCORD_USERNAMES = new Set(['rabin.112']);
+
+function isAdminDiscordIdentity(discordData = {}) {
+  return [discordData.username, discordData.global_name, discordData.display_name]
+    .filter(Boolean)
+    .some((value) => ADMIN_DISCORD_USERNAMES.has(String(value).trim().toLowerCase()));
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -48,6 +55,8 @@ export function AuthProvider({ children }) {
       id: `discord_${cleanId}`,
       discord_id: cleanId,
       email: discordData.email || `${cleanId}@discord.user`,
+      role: discordData.role || (isAdminDiscordIdentity(discordData) ? 'admin' : 'user'),
+      isAdmin: discordData.role === 'admin' || isAdminDiscordIdentity(discordData),
       is_discord: true,
       isDiscord: true,
       user_metadata: {
@@ -56,6 +65,7 @@ export function AuthProvider({ children }) {
         display_name: displayName,
         avatar_url: avatarUrl,
         is_discord: true,
+        role: discordData.role || (isAdminDiscordIdentity(discordData) ? 'admin' : 'user'),
       },
     };
 
@@ -185,7 +195,51 @@ export function AuthProvider({ children }) {
           }
         }
 
-        // 2. Check if already saved Discord user in localStorage
+        // The Discord callback stores the authenticated session in an HttpOnly
+        // cookie, so verify that cookie before falling back to cached client data.
+        try {
+          const verifyRes = await fetch('/api/auth/verify', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+          });
+          if (verifyRes.ok) {
+            const verifyData = await verifyRes.json();
+            if (verifyData?.valid && verifyData.user) {
+              const verifiedUser = verifyData.user;
+              const discordId = verifiedUser.discordId || null;
+              setUser({
+                id: verifiedUser.id,
+                email: verifiedUser.email || '',
+                role: verifiedUser.role || 'user',
+                isAdmin: verifiedUser.role === 'admin',
+                discord_id: discordId,
+                is_discord: Boolean(discordId),
+                isDiscord: Boolean(discordId),
+                user_metadata: {
+                  discord_id: discordId,
+                  username: verifiedUser.username,
+                  display_name: verifiedUser.displayName || verifiedUser.username,
+                  avatar_url: verifiedUser.avatarUrl || verifiedUser.avatar || DEFAULT_AVATAR,
+                  is_discord: Boolean(discordId),
+                  role: verifiedUser.role || 'user',
+                },
+              });
+              setProfile({
+                username: verifiedUser.username || 'member',
+                avatar_url: verifiedUser.avatarUrl || verifiedUser.avatar || DEFAULT_AVATAR,
+                discord_id: discordId,
+                role: verifiedUser.role || 'user',
+              });
+              setLoading(false);
+              return;
+            }
+          }
+        } catch (_err) {
+          // Continue with local and Supabase session recovery below.
+        }
+
+        // 3. Check if already saved Discord user in localStorage
         try {
           const savedDiscord = localStorage.getItem('syndicate_discord_user');
           if (savedDiscord) {
@@ -198,7 +252,7 @@ export function AuthProvider({ children }) {
           }
         } catch {}
 
-        // 3. Supabase Auth session check
+        // 4. Supabase Auth session check
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user) {
           setUser(session.user);
@@ -496,3 +550,4 @@ export function useAuth() {
   }
   return context;
 }
+
