@@ -94,15 +94,8 @@ export default function Navbar() {
             }}
           >
             Client Syndicate
-            <span className="tree-animated" style={{ fontSize: '1.05rem' }}>🎄</span>
           </span>
         </Link>
-
-        {/* Center Christmas Holiday Pill */}
-        <div className="badge-christmas" style={{ display: 'none' }} id="navbar-holiday-pill">
-          <span className="bell-animated">🔔</span>
-          <span>Winter Christmas Archive</span>
-        </div>
 
         {/* Center Back to Archive */}
         <Link
@@ -161,7 +154,7 @@ export default function Navbar() {
             <span>Discord</span>
           </a>
 
-          {/* Admin Panel Button - ONLY shown to rookeh4@gmail.com */}
+          {/* Admin Panel Button */}
           {isAdmin && (
             <Link
               to="/admin"
@@ -228,3 +221,4 @@ export default function Navbar() {
     </header>
   );
 }
+
