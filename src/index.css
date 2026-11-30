@@ -1067,3 +1067,243 @@ body {
   border-top: 1px solid rgba(224, 242, 254, 0.35) !important;
   box-shadow: 0 -1px 12px rgba(186, 230, 253, 0.1) !important;
 }
+
+/* ============================================================================
+   Clean archive refresh
+   ============================================================================ */
+.home-page,
+.home-content {
+  overflow: visible;
+}
+
+.home-header {
+  min-height: 58px;
+  gap: 24px;
+}
+
+.home-hero {
+  position: relative;
+  padding: 18px 0 10px;
+}
+
+.home-hero h1 {
+  font-size: clamp(2.75rem, 6vw, 4.6rem) !important;
+  line-height: 1.04 !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.055em !important;
+  max-width: 760px;
+}
+
+.archive-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 11px;
+  border-radius: 999px;
+  color: #bae6fd;
+  background: rgba(14, 165, 233, 0.11);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  font-size: 0.70rem;
+  font-weight: 800;
+  letter-spacing: 0.10em;
+}
+
+.btn-christmas-red {
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+  border-color: rgba(125, 211, 252, 0.5);
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.24);
+}
+
+.btn-christmas-red:hover {
+  background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.36);
+}
+
+.btn-christmas-green {
+  background: #0d1527;
+  border-color: #2b466b;
+  color: #cbd5e1;
+  box-shadow: 0 8px 22px rgba(2, 8, 23, 0.28);
+}
+
+.btn-christmas-green:hover {
+  background: #14233d;
+  border-color: #38bdf8;
+  box-shadow: 0 12px 28px rgba(14, 165, 233, 0.18);
+}
+
+.auth-page {
+  min-height: calc(100vh - 110px);
+  display: grid;
+  place-items: center;
+  padding: 48px 20px 88px;
+}
+
+.auth-card {
+  width: min(100%, 460px);
+  padding: 32px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.97), rgba(9, 14, 26, 0.98));
+  border: 1px solid #203250;
+  border-radius: 22px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(56, 189, 248, 0.04);
+}
+
+.auth-card-wide {
+  width: min(100%, 600px);
+}
+
+.auth-back-link,
+.account-meta,
+.auth-note,
+.text-button,
+.field-with-icon,
+.auth-submit,
+.discord-login-button,
+.role-badge,
+.feedback {
+  display: inline-flex;
+  align-items: center;
+}
+
+.auth-back-link {
+  gap: 7px;
+  color: #94a3b8;
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+
+.auth-back-link:hover { color: #ffffff; }
+
+.auth-brand {
+  text-align: center;
+  margin: 38px 0 28px;
+}
+
+.auth-brand img {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  box-shadow: 0 12px 30px rgba(14, 165, 233, 0.18);
+}
+
+.eyebrow {
+  color: #7dd3fc;
+  font-size: 0.70rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.auth-brand h1,
+.account-heading h1 {
+  margin: 8px 0 10px;
+  color: #ffffff;
+  font-size: clamp(1.7rem, 4vw, 2.2rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+.auth-brand p {
+  max-width: 330px;
+  margin: 0 auto;
+  color: #94a3b8;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.discord-login-button {
+  width: 100%;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border: 1px solid rgba(165, 180, 252, 0.4);
+  border-radius: 12px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #5865f2, #4752c4);
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(88, 101, 242, 0.24);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.discord-login-button:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+  box-shadow: 0 14px 30px rgba(88, 101, 242, 0.32);
+}
+
+.auth-note {
+  justify-content: center;
+  gap: 7px;
+  margin-top: 16px;
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.auth-note svg { color: #34d399; }
+
+.account-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 34px 0 26px;
+}
+
+.account-avatar {
+  width: 68px;
+  height: 68px;
+  flex: 0 0 auto;
+  border-radius: 18px;
+  object-fit: cover;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+.account-meta { gap: 6px; color: #94a3b8; font-size: 0.82rem; }
+
+.role-badge {
+  gap: 6px;
+  margin-left: auto;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.11);
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  font-size: 0.73rem;
+  font-weight: 800;
+}
+
+.feedback {
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+}
+
+.feedback-success { color: #6ee7b7; background: rgba(16, 185, 129, 0.11); border: 1px solid rgba(16, 185, 129, 0.28); }
+.feedback-error { color: #fca5a5; background: rgba(239, 68, 68, 0.10); border: 1px solid rgba(239, 68, 68, 0.28); }
+
+.profile-form { display: grid; gap: 16px; }
+.profile-form label { display: grid; gap: 7px; color: #cbd5e1; font-size: 0.78rem; font-weight: 700; }
+.field-with-icon { gap: 9px; padding: 0 12px; border: 1px solid #203250; border-radius: 10px; background: #090e1a; color: #64748b; }
+.field-with-icon:focus-within { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.10); }
+.field-with-icon input { width: 100%; padding: 11px 0; border: 0; outline: 0; color: #ffffff; background: transparent; font: inherit; font-weight: 500; }
+.auth-submit { width: 100%; justify-content: center; margin-top: 4px; }
+.auth-footer-actions { display: flex; justify-content: space-between; gap: 14px; margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.text-button { gap: 6px; padding: 4px 0; border: 0; color: #7dd3fc; background: transparent; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+.text-button:hover { color: #ffffff; }
+.text-button.danger { color: #fca5a5; }
+
+@media (max-width: 640px) {
+  .home-header { align-items: flex-start; flex-direction: column; }
+  .home-header > div { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+  .home-hero h1 { font-size: 2.65rem !important; }
+  .auth-page { padding: 30px 14px 64px; }
+  .auth-card { padding: 24px 20px; }
+  .account-heading { align-items: flex-start; flex-wrap: wrap; }
+  .role-badge { margin-left: 0; }
+}
+
