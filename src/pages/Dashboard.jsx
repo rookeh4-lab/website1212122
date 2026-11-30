@@ -2037,7 +2037,7 @@ export default function Dashboard() {
                                           : 'One reset every 1 month.'
                                       ) : (
                                         <span style={{ color: '#fbbf24' }}>
-                                          ⚡ Setup your HWID to unlock client launching. Enter HWID directly or paste latest.log.
+                                          Set up your HWID to unlock client launching. Enter it directly or paste latest.log.
                                         </span>
                                       )}
                                     </div>
@@ -2820,3 +2820,4 @@ export default function Dashboard() {
     </div>
   );
 }
+
