@@ -386,7 +386,7 @@ export default function AdminPage() {
     try {
       const ok = await sendDiscordClientNotification(resItem);
       if (ok) {
-        setMessage(`📢 Sent Discord release announcement with @here & link for "${resItem.title}"!`);
+        setMessage(`Sent Discord release announcement with @here and link for "${resItem.title}".`);
       } else {
         setError(`Failed to send Discord announcement for "${resItem.title}".`);
       }
@@ -433,7 +433,7 @@ export default function AdminPage() {
           return new Date(b.created_at || 0) - new Date(a.created_at || 0);
         });
       });
-      setMessage(`Updated "${resItem.title}" hot status to ${nextHot ? 'HOT TOPIC 🔥' : 'NORMAL'}.`);
+      setMessage(`Updated "${resItem.title}" hot status to ${nextHot ? 'HOT TOPIC' : 'NORMAL'}.`);
       try {
         const cached = localStorage.getItem('cached_syndicate_resources');
         if (cached) {
@@ -1231,7 +1231,7 @@ export default function AdminPage() {
                     onChange={(e) => setUploadForm({ ...uploadForm, is_featured: e.target.checked })}
                     style={{ width: '16px', height: '16px', accentColor: '#ea580c' }}
                   />
-                  <span>Mark as <strong style={{ color: '#ff7700' }}>Hot topic</strong> 🔥 (Hot corners, glowing outline &amp; animated shine)</span>
+                  <span>Mark as <strong style={{ color: '#ff7700' }}>Hot topic</strong> (highlighted card treatment)</span>
                 </label>
               </div>
 
@@ -1381,7 +1381,7 @@ export default function AdminPage() {
                           transition: 'all 0.2s ease',
                         }}
                       >
-                        {res.is_featured ? '🔥 Hot topic' : 'Normal'}
+                        {res.is_featured ? 'Hot topic' : 'Normal'}
                       </button>
 
                       {/* Toggle CLEAN badge */}
@@ -1470,3 +1470,4 @@ export default function AdminPage() {
     </div>
   );
 }
+
