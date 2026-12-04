@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Camera, CheckCircle2, LogOut, Save, ShieldCheck, User } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Camera, CheckCircle2, LockKeyhole, LogOut, Mail, Save, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 function DiscordIcon({ size = 20, color = 'currentColor' }) {
@@ -16,16 +16,22 @@ const DEFAULT_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, profile, updateProfile, signOut, isAdmin, signInWithDiscord } = useAuth();
+  const { user, profile, updateProfile, signOut, isAdmin, signIn, verifyAdmin2FA, signInWithDiscord } = useAuth();
   const [displayName, setDisplayName] = useState(profile?.username || '');
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || DEFAULT_AVATAR);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [challengeToken, setChallengeToken] = useState('');
+  const [emailLoading, setEmailLoading] = useState(false);
 
   const params = new URLSearchParams(location.search);
   const returnTo = params.get('return') || localStorage.getItem('syndicate_discord_return_url');
   const oauthError = params.get('oauth_error');
+  const safeReturnTo = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/dashboard';
 
   useEffect(() => {
     if (profile?.username) setDisplayName(profile.username);
@@ -49,6 +55,51 @@ export default function LoginPage() {
       setError(saveError.message || 'Could not update your profile.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleEmailSubmit = async (event) => {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+    if (!email.trim() || !password) {
+      setError('Enter your email and password to continue.');
+      return;
+    }
+
+    try {
+      setEmailLoading(true);
+      const data = await signIn(email, password);
+      if (data?.require2FA && data.challengeToken) {
+        setChallengeToken(data.challengeToken);
+        setMessage('Primary credentials accepted. Enter your 6-digit administrator code.');
+        return;
+      }
+      navigate(safeReturnTo, { replace: true });
+    } catch (loginError) {
+      setError(loginError.message || 'Email sign-in failed.');
+    } finally {
+      setEmailLoading(false);
+    }
+  };
+
+  const handleTwoFactorSubmit = async (event) => {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+    if (!twoFactorCode.trim()) {
+      setError('Enter the 6-digit administrator code.');
+      return;
+    }
+
+    try {
+      setEmailLoading(true);
+      await verifyAdmin2FA(challengeToken, twoFactorCode);
+      navigate(safeReturnTo, { replace: true });
+    } catch (verificationError) {
+      setError(verificationError.message || 'Administrator verification failed.');
+    } finally {
+      setEmailLoading(false);
     }
   };
 
@@ -99,7 +150,7 @@ export default function LoginPage() {
           </form>
 
           <div className="auth-footer-actions">
-            {returnTo && <button type="button" className="text-button" onClick={() => navigate(returnTo)}>Continue</button>}
+            {returnTo && <button type="button" className="text-button" onClick={() => navigate(safeReturnTo)}>Continue</button>}
             <button type="button" className="text-button danger" onClick={() => { signOut(); navigate('/'); }}>
               <LogOut size={14} /> Sign out
             </button>
@@ -131,14 +182,73 @@ export default function LoginPage() {
           </div>
         )}
 
-        <button className="discord-login-button" type="button" onClick={() => signInWithDiscord(returnTo)}>
+        <button className="discord-login-button" type="button" onClick={() => signInWithDiscord(safeReturnTo)}>
           <DiscordIcon size={21} color="#ffffff" />
           Continue with Discord
         </button>
 
+        <div className="auth-divider"><span>or use email</span></div>
+
+        {challengeToken ? (
+          <form className="email-login-form" onSubmit={handleTwoFactorSubmit}>
+            <label>
+              <span>Administrator verification code</span>
+              <div className="field-with-icon">
+                <ShieldCheck size={15} />
+                <input
+                  value={twoFactorCode}
+                  onChange={(event) => setTwoFactorCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="6-digit code"
+                  maxLength={6}
+                  autoFocus
+                />
+              </div>
+            </label>
+            <button className="btn-gold auth-submit" type="submit" disabled={emailLoading}>
+              <ShieldCheck size={15} />
+              {emailLoading ? 'Verifying...' : 'Verify administrator access'}
+            </button>
+          </form>
+        ) : (
+          <form className="email-login-form" onSubmit={handleEmailSubmit}>
+            <label>
+              <span>Email address</span>
+              <div className="field-with-icon">
+                <Mail size={15} />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                />
+              </div>
+            </label>
+            <label>
+              <span>Password</span>
+              <div className="field-with-icon">
+                <LockKeyhole size={15} />
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="current-password"
+                  placeholder="Your password"
+                />
+              </div>
+            </label>
+            <button className="btn-gold auth-submit" type="submit" disabled={emailLoading}>
+              <Mail size={15} />
+              {emailLoading ? 'Signing in...' : 'Sign in with email'}
+            </button>
+          </form>
+        )}
+
         <div className="auth-note">
           <ShieldCheck size={15} />
-          No email or password is required.
+          Discord and email login are available.
         </div>
       </section>
     </main>
