@@ -20,6 +20,12 @@ function ScrollToTop() {
 }
 
 function AppShell() {
+  useEffect(() => {
+    const blockContextMenu = (event) => event.preventDefault();
+    document.addEventListener('contextmenu', blockContextMenu, true);
+    return () => document.removeEventListener('contextmenu', blockContextMenu, true);
+  }, []);
+
   return (
     <div
       style={{
