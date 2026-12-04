@@ -58,7 +58,7 @@ const PRESET_IMAGES = [
 
 export default function AdminPage() {
   const navigate = useNavigate();
-  const { user, profile, isAdmin, signInAdmin, verifyAdmin2FA, signOut } = useAuth();
+  const { user, profile, isAdmin, signInAdmin, signOut } = useAuth();
 
   // Admin Dashboard State
   const [resources, setResources] = useState([]);
@@ -67,12 +67,9 @@ export default function AdminPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  // Login Gate & Two-Factor Authentication State
+  // Login Gate State
   const [emailInput, setEmailInput] = useState('rookeh4@gmail.com');
   const [passwordInput, setPasswordInput] = useState('');
-  const [authStep, setAuthStep] = useState('credentials'); // 'credentials' | '2fa'
-  const [challengeToken, setChallengeToken] = useState('');
-  const [twoFactorCode, setTwoFactorCode] = useState('');
   const [gateLoading, setGateLoading] = useState(false);
   const [gateError, setGateError] = useState('');
   const [broadcastingId, setBroadcastingId] = useState(null);
@@ -462,7 +459,7 @@ export default function AdminPage() {
   };
 
   // ------------------------------------------------------------------
-  // 1. ACCESS GATE (Protected Administrator Portal with Mandatory 2FA)
+  // 1. ACCESS GATE (Protected Administrator Portal)
   // ------------------------------------------------------------------
   if (!isAdmin) {
     const handleCredentialsSubmit = async (e) => {
@@ -481,33 +478,9 @@ export default function AdminPage() {
 
       try {
         setGateLoading(true);
-        const res = await signInAdmin(clean, passwordInput);
-        if (res.require2FA) {
-          setChallengeToken(res.challengeToken);
-          setAuthStep('2fa');
-          setMessage(res.message || 'Please enter your 6-digit administrator 2FA code.');
-        }
+        await signInAdmin(clean, passwordInput);
       } catch (err) {
         setGateError(err.message || 'Authentication failed. Please verify credentials.');
-      } finally {
-        setGateLoading(false);
-      }
-    };
-
-    const handle2FASubmit = async (e) => {
-      e?.preventDefault();
-      setGateError('');
-
-      if (!twoFactorCode || twoFactorCode.trim().length !== 6) {
-        setGateError('Please enter a valid 6-digit 2FA verification code.');
-        return;
-      }
-
-      try {
-        setGateLoading(true);
-        await verifyAdmin2FA(challengeToken, twoFactorCode.trim());
-      } catch (err) {
-        setGateError(err.message || '2FA verification failed. Please try again.');
       } finally {
         setGateLoading(false);
       }
@@ -550,9 +523,7 @@ export default function AdminPage() {
           </h2>
 
           <p style={{ fontSize: '0.86rem', color: '#94a3b8', marginBottom: '24px' }}>
-            {authStep === 'credentials'
-              ? 'Enter verified administrator credentials to access the portal.'
-              : 'Two-Factor Authentication: Enter your 6-digit TOTP code.'}
+            Enter verified administrator credentials to access the portal.
           </p>
 
           {user && (
@@ -572,8 +543,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          {authStep === 'credentials' ? (
-            <form onSubmit={handleCredentialsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <form onSubmit={handleCredentialsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <input
                 type="email"
                 value={emailInput}
@@ -622,72 +592,9 @@ export default function AdminPage() {
                 className="btn-gold"
                 style={{ padding: '10px 20px', fontSize: '0.90rem', width: '100%' }}
               >
-                {gateLoading ? 'Authenticating...' : 'Continue to 2FA'}
+                {gateLoading ? 'Authenticating...' : 'Access admin portal'}
               </button>
-            </form>
-          ) : (
-            <form onSubmit={handle2FASubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ textAlign: 'left', fontSize: '0.82rem', color: '#38bdf8' }}>
-                ✓ Primary credentials verified. Enter 6-digit 2FA code:
-              </div>
-
-              <input
-                type="text"
-                maxLength={6}
-                value={twoFactorCode}
-                onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="000000"
-                autoFocus
-                required
-                style={{
-                  width: '100%',
-                  padding: '12px 16px',
-                  borderRadius: '8px',
-                  background: '#090e1a',
-                  border: '1px solid #38bdf8',
-                  color: '#ffffff',
-                  fontSize: '1.25rem',
-                  letterSpacing: '0.3em',
-                  textAlign: 'center',
-                  outline: 'none',
-                }}
-              />
-
-              {gateError && (
-                <div style={{ color: '#f87171', fontSize: '0.82rem', textAlign: 'left' }}>
-                  {gateError}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={gateLoading || twoFactorCode.length !== 6}
-                className="btn-gold"
-                style={{ padding: '10px 20px', fontSize: '0.90rem', width: '100%' }}
-              >
-                {gateLoading ? 'Verifying 2FA...' : 'Verify 2FA & Access Dashboard'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthStep('credentials');
-                  setGateError('');
-                  setTwoFactorCode('');
-                }}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#64748b',
-                  fontSize: '0.80rem',
-                  cursor: 'pointer',
-                  padding: '4px',
-                }}
-              >
-                ← Back to credentials
-              </button>
-            </form>
-          )}
+          </form>
         </div>
       </div>
     );
