@@ -3561,6 +3561,7 @@ router.post('/admin/broadcast-release', requireAdmin, async (req, res) => {
 
     const payload = {
       content: `@here **New Client Release Published to Client Syndicate**\nDirect Link: ${clientPageUrl}`,
+      allowed_mentions: { parse: ['everyone'] },
       embeds: [
         {
           title: resource.title,
