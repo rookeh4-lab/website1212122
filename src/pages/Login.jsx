@@ -16,7 +16,7 @@ const DEFAULT_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, profile, updateProfile, signOut, isAdmin, signIn, verifyAdmin2FA, signInWithDiscord } = useAuth();
+  const { user, profile, updateProfile, signOut, isAdmin, signIn, signInWithDiscord } = useAuth();
   const [displayName, setDisplayName] = useState(profile?.username || '');
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || DEFAULT_AVATAR);
   const [saving, setSaving] = useState(false);
@@ -24,8 +24,6 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [twoFactorCode, setTwoFactorCode] = useState('');
-  const [challengeToken, setChallengeToken] = useState('');
   const [emailLoading, setEmailLoading] = useState(false);
 
   const params = new URLSearchParams(location.search);
@@ -69,35 +67,10 @@ export default function LoginPage() {
 
     try {
       setEmailLoading(true);
-      const data = await signIn(email, password);
-      if (data?.require2FA && data.challengeToken) {
-        setChallengeToken(data.challengeToken);
-        setMessage('Primary credentials accepted. Enter your 6-digit administrator code.');
-        return;
-      }
+      await signIn(email, password);
       navigate(safeReturnTo, { replace: true });
     } catch (loginError) {
       setError(loginError.message || 'Email sign-in failed.');
-    } finally {
-      setEmailLoading(false);
-    }
-  };
-
-  const handleTwoFactorSubmit = async (event) => {
-    event.preventDefault();
-    setError('');
-    setMessage('');
-    if (!twoFactorCode.trim()) {
-      setError('Enter the 6-digit administrator code.');
-      return;
-    }
-
-    try {
-      setEmailLoading(true);
-      await verifyAdmin2FA(challengeToken, twoFactorCode);
-      navigate(safeReturnTo, { replace: true });
-    } catch (verificationError) {
-      setError(verificationError.message || 'Administrator verification failed.');
     } finally {
       setEmailLoading(false);
     }
@@ -189,30 +162,7 @@ export default function LoginPage() {
 
         <div className="auth-divider"><span>or use email</span></div>
 
-        {challengeToken ? (
-          <form className="email-login-form" onSubmit={handleTwoFactorSubmit}>
-            <label>
-              <span>Administrator verification code</span>
-              <div className="field-with-icon">
-                <ShieldCheck size={15} />
-                <input
-                  value={twoFactorCode}
-                  onChange={(event) => setTwoFactorCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  placeholder="6-digit code"
-                  maxLength={6}
-                  autoFocus
-                />
-              </div>
-            </label>
-            <button className="btn-gold auth-submit" type="submit" disabled={emailLoading}>
-              <ShieldCheck size={15} />
-              {emailLoading ? 'Verifying...' : 'Verify administrator access'}
-            </button>
-          </form>
-        ) : (
-          <form className="email-login-form" onSubmit={handleEmailSubmit}>
+        <form className="email-login-form" onSubmit={handleEmailSubmit}>
             <label>
               <span>Email address</span>
               <div className="field-with-icon">
@@ -243,8 +193,7 @@ export default function LoginPage() {
               <Mail size={15} />
               {emailLoading ? 'Signing in...' : 'Sign in with email'}
             </button>
-          </form>
-        )}
+        </form>
 
         <div className="auth-note">
           <ShieldCheck size={15} />
