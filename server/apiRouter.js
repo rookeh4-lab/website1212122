@@ -3249,12 +3249,13 @@ router.post('/webhooks/sellauth', async (req, res) => {
 });
 
 // ==============================================================================
-// 7. HARDENED ADMIN AUTHENTICATION, MANDATORY 2FA & DASHBOARD OPERATIONS
+// 7. HARDENED ADMIN AUTHENTICATION & DASHBOARD OPERATIONS
 // ==============================================================================
 
-// In-memory brute-force lockout tracker & 2FA challenge cache
+// In-memory brute-force lockout tracker
 const adminLockoutMap = new Map(); // key -> { count: number, lockedUntil: number }
-const admin2FAChallenges = new Map(); // challengeToken -> { email: string, expiresAt: number, totpSecret: string }
+// Retained for the legacy unlock endpoint; administrator login no longer uses a 2FA challenge.
+const admin2FAChallenges = new Map();
 
 function getAdminLockoutState(identifier) {
   const now = Date.now();
@@ -3341,33 +3342,34 @@ router.post('/admin/login', rateLimitAuth, async (req, res) => {
     });
   }
 
-  // Primary credentials valid: reset failure counter and issue 2FA challenge
+  // Primary credentials valid: reset failure counter and issue the admin session.
   resetAdminFailedAttempts(ip);
 
-  const challengeToken = crypto.randomBytes(32).toString('hex');
-  const totpSecret = process.env.ADMIN_2FA_SECRET || process.env.ADMIN_SECRET || 'SYNDICATE_ADMIN_2FA_SECRET_TOKEN';
-  const expectedTotp = generateTotp(totpSecret);
-
-  admin2FAChallenges.set(challengeToken, {
-    email: targetEmail,
-    expiresAt: Date.now() + 5 * 60 * 1000, // 5 minute validity
-    totpSecret,
-    expectedTotp,
-  });
-
-  // Clean up expired challenges
-  if (admin2FAChallenges.size > 200) {
-    const now = Date.now();
-    for (const [k, v] of admin2FAChallenges) {
-      if (v.expiresAt <= now) admin2FAChallenges.delete(k);
-    }
-  }
+  const adminToken = signPortalToken(
+    {
+      user_id: 'db2e8e63-3e6f-49b0-b39a-bd9179766f49',
+      email: targetEmail,
+      username: 'rswq',
+      display_name: 'Administrator',
+      role: 'admin',
+      is_admin: true,
+      auth_time: Date.now(),
+    },
+    8 * 3600
+  );
+  setSessionCookieSafe(req, res, adminToken);
 
   return res.json({
     success: true,
-    require2FA: true,
-    challengeToken,
-    message: 'Primary credentials verified. Please enter your 6-digit administrator 2FA code.',
+    token: adminToken,
+    message: 'Administrator access granted.',
+    user: {
+      id: 'db2e8e63-3e6f-49b0-b39a-bd9179766f49',
+      email: targetEmail,
+      username: 'rswq',
+      display_name: 'Administrator',
+      role: 'admin',
+    },
   });
 });
 
