@@ -395,30 +395,15 @@ export function AuthProvider({ children }) {
       throw new Error(data.message || data.error || 'Authentication failed');
     }
 
-    return data; // Returns { success: true, require2FA: true, challengeToken, message }
-  };
-
-  // Step 2: Admin 2FA Verification
-  const verifyAdmin2FA = async (challengeToken, code) => {
-    const res = await fetch('/api/admin/verify-2fa', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ challengeToken, code }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || data.error || '2FA Verification failed');
-    }
-
     if (data.token) {
       try {
         localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, data.token);
       } catch {}
 
       const adminUser = {
-        email: AUTHORIZED_ADMIN_EMAIL,
-        id: 'admin-master',
+        ...data.user,
+        email: data.user?.email || email,
+        id: data.user?.id || 'admin-master',
         role: 'admin',
         isAdmin: true,
         user_metadata: {
@@ -533,7 +518,6 @@ export function AuthProvider({ children }) {
         signInWithDiscord,
         signInWithDemoDiscord,
         signInAdmin,
-        verifyAdmin2FA,
         updateProfile,
         signIn,
         signUp,
