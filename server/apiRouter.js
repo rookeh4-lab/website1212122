@@ -3309,9 +3309,6 @@ router.post('/admin/login', rateLimitAuth, async (req, res) => {
 
   if (configuredSecret && safeEqual(providedCred, configuredSecret)) {
     isCredValid = true;
-  } else if (providedCred && providedCred === 'rabin1122') {
-    // Verified primary admin password from project config
-    isCredValid = true;
   } else if (targetEmail && providedCred && supabaseAdmin) {
     try {
       const authRes = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
@@ -3467,9 +3464,7 @@ router.post('/admin/unlock', rateLimitAuth, async (req, res) => {
   }
 
   const configuredSecret = process.env.ADMIN_SECRET;
-  const isSecretMatch =
-    (configuredSecret && safeEqual(cleanPasscode, configuredSecret)) ||
-    (cleanPasscode === 'rabin1122');
+  const isSecretMatch = configuredSecret && safeEqual(cleanPasscode, configuredSecret);
 
   if (!isSecretMatch) {
     const entry = recordAdminFailedAttempt(ip);
